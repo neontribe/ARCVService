@@ -55,6 +55,9 @@ class Bundle extends Model
 
     /**
      * Validate and reassign a collection of vouchers to the given bundle (or null to unbundle).
+     *
+     * When adding (a non-null $bundle) a voucher must have been delivered to a centre (have a delivery_id).
+     * Removing (a null $bundle) is not subject to that rule, so undelivered vouchers can still be taken out.
      */
     public function alterVouchers(Collection $vouchers, array $codes = [], ?self $bundle = null): array
     {
@@ -76,6 +79,9 @@ class Bundle extends Model
 
                 // State machine forbids collecting (expired, void, recorded, payment_pending, paid).
                 !$voucher->transitionAllowed('collect') => $errors['used'][] = $voucher->code,
+
+                // Never delivered to any centre — cannot be bundled.
+                $bundle !== null && $voucher->delivery_id === null => $errors['undelivered'][] = $voucher->code,
 
                 // All clear — reassign.
                 default => $voucher->bundle()->associate($bundle)->save(),

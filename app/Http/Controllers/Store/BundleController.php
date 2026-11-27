@@ -278,6 +278,7 @@ class BundleController extends Controller
                 'codes' => 'These codes are invalid: ' . $codeStrings,
                 'disbursed' => 'These vouchers have been given out: ' . $codeStrings,
                 'used' => 'These vouchers have already been used: ' . $codeStrings,
+                'undelivered' => 'These vouchers are not registered as delivered to a centre: ' . $codeStrings,
                 'foreign' => 'These vouchers do not belong to this bundle: ' . $codeStrings,
                 'bundled' => $this->buildBundledMessages((array)$values),
                 default => 'There was an unknown error',

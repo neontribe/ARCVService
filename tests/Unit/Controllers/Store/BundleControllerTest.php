@@ -5,6 +5,7 @@ namespace Tests\Unit\Controllers\Store;
 use App\Bundle;
 use App\Centre;
 use App\CentreUser;
+use App\Delivery;
 use App\Family;
 use App\Registration;
 use App\Sponsor;
@@ -14,6 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\HtmlString;
 use Tests\StoreTestCase;
 
 class BundleControllerTest extends StoreTestCase
@@ -22,6 +24,7 @@ class BundleControllerTest extends StoreTestCase
 
     protected Centre $centre;
     protected CentreUser $centreUser;
+    protected Delivery $delivery;
     protected Registration $registration;
     protected array $testCodes;
     protected string $programme;
@@ -48,9 +51,13 @@ class BundleControllerTest extends StoreTestCase
         // Auth context is required by the voucher state-machine transition logger.
         Auth::login($this->centreUser);
 
+        // Vouchers must have been delivered to a centre before they can be bundled.
+        $this->delivery = factory(Delivery::class)->create(['centre_id' => $this->centre->id]);
+
         foreach ($this->testCodes as $code) {
             $voucher = factory(Voucher::class)->state('printed')->create(['code' => $code]);
             $voucher->applyTransition('dispatch');
+            $this->delivery->vouchers()->save($voucher);
         }
 
         $this->programme = Auth::user()->centre->sponsor->programme;
@@ -70,6 +77,7 @@ class BundleControllerTest extends StoreTestCase
     {
         $voucher = factory(Voucher::class)->state('printed')->create(['code' => $code]);
         $voucher->applyTransition('dispatch');
+        $voucher->delivery()->associate($this->delivery);
         $voucher->bundle()->associate($bundle)->save();
 
         return $voucher;
@@ -304,6 +312,35 @@ class BundleControllerTest extends StoreTestCase
             '/These vouchers have already been used: USED00001/',
         ));
         $this->assertSame(0, $this->registration->currentBundle()->vouchers()->count());
+    }
+
+    public function testAddingAnUndeliveredVoucherFlashesUndeliveredError(): void
+    {
+        $postRoute = route('store.registration.vouchers.post', ['registration' => $this->registration->id]);
+
+        Auth::login($this->centreUser);
+        $voucher = factory(Voucher::class)->state('printed')->create(['code' => 'UND00001']);
+        $voucher->applyTransition('dispatch');
+        // Deliberately never added to a delivery.
+        Auth::logout();
+
+        $this->assertNull($voucher->fresh()->delivery_id);
+
+        $response = $this->actingAs($this->centreUser, 'store')
+            ->post($postRoute, ['start' => 'UND00001']);
+
+        $response->seeInSession('error_messages');
+        $this->assertTrue($this->hasMatchingErrorMessage(
+            Session::get('error_messages'),
+            '/These vouchers are not registered as delivered to a centre: UND00001/',
+        ));
+
+        $this->followRedirects()
+            ->seePageIs($this->managerRoute())
+            ->assertResponseStatus(200);
+
+        $this->assertSame(0, $this->registration->currentBundle()->vouchers()->count());
+        $this->assertNull($voucher->fresh()->bundle_id);
     }
 
     public function testICannotAddAVoucherAllocatedInACentreIHaveAccessTo(): void
