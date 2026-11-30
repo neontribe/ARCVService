@@ -8,6 +8,7 @@ use App\CentreUser;
 use App\Sponsor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\StoreTestCase;
 
 class ServiceWorkersPageTest extends StoreTestCase
@@ -95,6 +96,18 @@ class ServiceWorkersPageTest extends StoreTestCase
             ->seeInElementAtPos('tbody tr td', $this->userHomeCentreNoAlt['email'], 8)
             ->seeInElementAtPos('tbody tr', $this->userHomeCentreTwoAlt['name'], 2)
             ->seeInElementAtPos('tbody tr td', $this->userHomeCentreTwoAlt['email'], 15);
+    }
+
+    #[RunInSeparateProcess]
+    public function testWorkersCsvExportContainsWorkerData(): void
+    {
+        ob_start();
+        $this->actingAs($this->adminUser, 'admin')->call('GET', route('admin.centreusers.download'));
+        $csv = ob_get_clean();
+
+        $this->assertStringContainsString('E-mail Address', $csv);
+        $this->assertStringContainsString('testuser@example.com', $csv);
+        $this->assertStringContainsString('testdl@example.com', $csv);
     }
 
     public function testItShowsADownloadWorkersListButton(): void
