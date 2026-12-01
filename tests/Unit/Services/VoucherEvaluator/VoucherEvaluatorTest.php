@@ -56,6 +56,10 @@ class VoucherEvaluatorTest extends TestCase
     {
         parent::setUp();
 
+        // Freeze "now" so the children built below and the evaluator see the same moment,
+        // even if a run crosses midnight at the end of a month.
+        Carbon::setTestNow(Carbon::now());
+
         // Changes for "extended age".
         $this->rulesMods["credit-primary"] = [
             // warn when primary schoolers are approaching end of school
@@ -124,6 +128,12 @@ class VoucherEvaluatorTest extends TestCase
         $c = $this->isAlmostOne->toArray();
         $this->readyForPrimarySchool = factory(Child::class)->state('readyForPrimarySchool')->make();
         $this->readyForSecondarySchool = factory(Child::class)->state('readyForSecondarySchool')->make();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 
 
