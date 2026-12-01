@@ -84,25 +84,35 @@ class CentreController extends Controller
         Request $request,
         Centre $centre
     ): Application|Response|RedirectResponse|ResponseFactory {
-        $programme = (int)$request->input('programme', 0);
-
         // Get User
         /** @var CentreUser $user */
         $user = Auth::user();
 
-        // The "export" policy can export all the things
-        if (!$user->can('export', CentreUser::class)) {
-            // Set for specified centre
+        if ($centre->exists) {
+            // The centre route: only the specified centre, in that centre's programme
             $centre_ids = [$centre->id];
-            $dateFormats = [
-                'dob' => 'm/Y',
-            ];
-            $excludeColumns = [
-                'Active',
-                'Date file was Downloaded',
-            ];
+            $programme = (int)$centre->sponsor->programme;
+
+            // The "export" policy can see all the columns
+            if ($user->can('export', CentreUser::class)) {
+                $dateFormats = [];
+                $excludeColumns = [];
+            } else {
+                $dateFormats = [
+                    'dob' => 'm/Y',
+                ];
+                $excludeColumns = [
+                    'Active',
+                    'Date file was Downloaded',
+                ];
+            }
         } else {
-            // Set for relevant centres
+            // The programme route: all relevant centres in the requested programme
+            $programme = filter_var($request->input('programme', 0), FILTER_VALIDATE_INT);
+            abort_unless(
+                $programme !== false && array_key_exists($programme, config('arc.programmes')),
+                404
+            );
             $centre_ids = $user->relevantCentres($programme)->pluck('id')->all();
             $dateFormats = [];
             $excludeColumns = [];

@@ -27,18 +27,18 @@
                         {{ $print_button_text }}
                     </li>
                 </a>
-                @can('viewRelevantCentre', $user->centre)
-                    @can('download', App\CentreUser::class)
-                        <a href="{{ URL::route('store.centre.registrations.summary', ['centre' => $centre_id ]) }}" target="_blank" rel="noopener noreferrer">
-                            <li>
-                                <img src="{{ asset('store/assets/export-light.svg') }}" id="export-centre-registrations">
-                                Export {{ $centre_name }} Registrations
-                            </li>
-                        </a>
-                    @endcan
-                @endcan
             @endif
-            @can('export', App\CentreUser::class)
+            @can('viewRelevantCentre', $user->centre)
+                @can('download', App\CentreUser::class)
+                    <a href="{{ URL::route('store.centre.registrations.summary', ['centre' => $centre_id ]) }}" target="_blank" rel="noopener noreferrer">
+                        <li>
+                            <img src="{{ asset('store/assets/export-light.svg') }}" id="export-centre-registrations">
+                            Export {{ $centre_name }} Registrations
+                        </li>
+                    </a>
+                @endcan
+            @endcan
+            @can('exportProgramme', App\CentreUser::class)
                 <a href="{{ URL::route('store.centres.registrations.summary') }}" target="_blank" rel="noopener noreferrer">
                     <li>
                         <img src="{{ asset('store/assets/export-light.svg') }}" id="export-all-registrations">
@@ -51,6 +51,8 @@
                         Export Social Prescription Registrations
                     </li>
                 </a>
+            @endcan
+            @can('export', App\CentreUser::class)
                 <a href="{{ URL::route('store.vouchers.mvl.export') }}" target="_blank" rel="noopener noreferrer">
                     <li>
                         <img src="{{ asset('store/assets/export-light.svg') }}" id="export-mvl">

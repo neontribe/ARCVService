@@ -21,4 +21,13 @@ class CentreUserPolicy
     {
         return ($user->downloader) ?? false;
     }
+
+    // Permission to export all registrations in a programme.
+    // Admin centre users must also be downloaders.
+    public function exportProgramme(CentreUser $user): bool
+    {
+        return $user->isAdminCentreUser()
+            ? (bool) $user->downloader
+            : $user->role === 'foodmatters_user';
+    }
 }

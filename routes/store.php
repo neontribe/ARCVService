@@ -127,11 +127,15 @@ Route::middleware('auth:store')->group(function (): void {
             ->whereNumber('registration');
     });
 
-    // Export routes (requires export policy on CentreUser)
-    Route::middleware('can:export,App\CentreUser')->group(function (): void {
+    // Programme export routes (requires exportProgramme policy on CentreUser)
+    Route::middleware('can:exportProgramme,App\CentreUser')->group(function (): void {
 
         Route::get('/centres/registrations/summary', [CentreController::class, 'exportRegistrationsSummary'])
             ->name('store.centres.registrations.summary');
+    });
+
+    // Export routes (requires export policy on CentreUser)
+    Route::middleware('can:export,App\CentreUser')->group(function (): void {
 
         Route::get('/vouchers/master-log', [VoucherController::class, 'exportMasterVoucherLog'])
             ->name('store.vouchers.mvl.export');

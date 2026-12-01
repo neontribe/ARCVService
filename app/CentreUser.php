@@ -104,9 +104,11 @@ class CentreUser extends Authenticatable
 
         // check it's a number
         if (is_numeric($currentCentreId)) {
-            // check the centre is in our set
+            // admin centre users may use any centre, others must use one in our set
             /** @var Centre $currentCentre */
-            $currentCentre = $this->centres()->where('id', $currentCentreId)->first();
+            $currentCentre = $this->isAdminCentreUser()
+                ? Centre::find($currentCentreId)
+                : $this->centres()->where('id', $currentCentreId)->first();
             if ($currentCentre) {
                 return $currentCentre;
             }
@@ -144,13 +146,34 @@ class CentreUser extends Authenticatable
     }
 
     /**
-     * Get the relevant centres for this CentreUser, accounting for it's role
+     * Is this CentreUser homed in the admin centre?
      */
-    public function relevantCentres($programme = 0): Collection
+    public function isAdminCentreUser(): bool
     {
+        // strict comparison; the admin centre id is usually 0, which is falsy
+        $home = $this->homeCentre;
+        return $home !== null && (int) $home->id === (int) config('arc.admin_centre_id');
+    }
+
+    /**
+     * Get the relevant centres for this CentreUser, accounting for it's role
+     *
+     * @param int|null $programme null means "all programmes" for admin centre users
+     */
+    public function relevantCentres(?int $programme = null): Collection
+    {
+        if ($this->isAdminCentreUser()) {
+            return Centre::query()
+                ->when($programme !== null, static function ($query) use ($programme) {
+                    $query->whereHas('sponsor', static function ($query) use ($programme) {
+                        $query->where('programme', $programme);
+                    });
+                })->get();
+        }
+
         return match ($this->role) {
             'foodmatters_user' => Centre::whereHas('sponsor', static function ($query) use ($programme) {
-                $query->where('programme', $programme);
+                $query->where('programme', $programme ?? 0);
             })->get(),
 
             'centre_user' => $this->centre?->neighbours()->get() ?? collect(),
@@ -165,6 +188,29 @@ class CentreUser extends Authenticatable
     public function isRelevantCentre(Centre $centre): bool
     {
         return $this->relevantCentres()->contains('id', $centre->id);
+    }
+
+    /**
+     * Get the centres this CentreUser may switch to as their current centre
+     */
+    public function switchableCentres(): Collection
+    {
+        return $this->isAdminCentreUser()
+            ? Centre::with('sponsor')->get()
+            : $this->centres()->with('sponsor')->get();
+    }
+
+    /**
+     * Get the switchable centres, keyed by programme (ascending),
+     * with centres sorted by name (case-insensitive) within each programme
+     */
+    public function switchableCentresByProgramme(): Collection
+    {
+        return $this->switchableCentres()
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->groupBy(static fn (Centre $centre) => (int) $centre->sponsor?->programme)
+            ->sortKeys()
+            ->map(static fn (Collection $centres) => $centres->values());
     }
 
     /**

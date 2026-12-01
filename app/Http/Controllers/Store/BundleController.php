@@ -59,7 +59,7 @@ class BundleController extends Controller
             'vouchers_amount' => $bundle->count(),
             'entitlement' => $valuation->getEntitlement(),
             'noticeReasons' => $valuation->getNoticeReasons(),
-            'programme' => $user->centre->sponsor->programme,
+            'programme' => $registration->centre->sponsor->programme,
             'pool_size' => $user->centre->getPoolSize() ?? 0,
         ]);
     }
@@ -99,7 +99,12 @@ class BundleController extends Controller
             ? $registration->currentBundle()->addVouchers($voucherCodes)
             : ['append' => count($voucherCodes)];
 
-        return $this->redirectAfterRequest($errors, $managerRoute, $managerRoute);
+        return $this->redirectAfterRequest(
+            $errors,
+            $managerRoute,
+            $managerRoute,
+            programme: $registration->centre->sponsor->programme,
+        );
     }
 
     /**
@@ -247,11 +252,12 @@ class BundleController extends Controller
         string $successRoute,
         string $failRoute,
         ?Bundle $bundle = null,
+        ?int $programme = null,
     ): RedirectResponse {
         if (!empty($errors)) {
             return redirect($failRoute)
                 ->withInput()
-                ->with('error_messages', $this->buildErrorMessages($errors));
+                ->with('error_messages', $this->buildErrorMessages($errors, $programme));
         }
 
         $message = $bundle instanceof Bundle
@@ -264,7 +270,7 @@ class BundleController extends Controller
     /**
      * Map the error array to human-readable message strings / HtmlString objects.
      */
-    private function buildErrorMessages(array $errors): array
+    private function buildErrorMessages(array $errors, ?int $programme = null): array
     {
         $messages = [];
 
@@ -279,7 +285,7 @@ class BundleController extends Controller
                 'disbursed' => 'These vouchers have been given out: ' . $codeStrings,
                 'used' => 'These vouchers have already been used: ' . $codeStrings,
                 'foreign' => 'These vouchers do not belong to this bundle: ' . $codeStrings,
-                'bundled' => $this->buildBundledMessages((array)$values),
+                'bundled' => $this->buildBundledMessages((array)$values, $programme),
                 default => 'There was an unknown error',
             };
         }
@@ -290,11 +296,12 @@ class BundleController extends Controller
     /**
      * Build one or two messages for vouchers already bundled elsewhere,
      * partitioned by whether the current user can access the other registration.
+     * Wording follows the given programme, or the current centre's if none is given.
      */
-    private function buildBundledMessages(array $vouchers): array
+    private function buildBundledMessages(array $vouchers, ?int $programme = null): array
     {
         $user = Auth::user();
-        $programme = $user->centre->sponsor->programme;
+        $programme ??= $user->centre->sponsor->programme;
         $familyAlias = Family::getAlias($programme);
         $relevant = [];
         $inaccessible = [];

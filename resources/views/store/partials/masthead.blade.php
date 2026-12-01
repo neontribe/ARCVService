@@ -17,12 +17,14 @@
             <ul>
                 <li>User: {{ Auth::user()->name }}</li>
 
-                @can('take-developer-actions')
+                @php($groupedCentres = Auth::user()->switchableCentresByProgramme())
+
+                @if (Auth::user()->isAdminCentreUser() || Auth::user()->can('take-developer-actions'))
                     <li>Programme: {{ Auth::user()->centre->sponsor->programme_name }}</li>
-                @endcan
+                @endif
 
                 <li>Centre:
-                    @switch(Auth::user()->centres->count())
+                    @switch($groupedCentres->flatten(1)->count())
                         @case(0)
                             <span>Unknown</span>
                             @break
@@ -30,6 +32,7 @@
                             {{ Auth::user()->centre->name }}
                             @break
                         @default()
+                            @php($currentCentreId = Auth::user()->centre->id)
                             <form
                                 name="centreUserForm"
                                 id="centre-select"
@@ -39,11 +42,19 @@
                                 @csrf
                                 @method('PUT')
                                 <select name="centre" onchange="document.centreUserForm.submit()">
-                                    @foreach (Auth::user()->centres->sortBy('name') as $centre)
-                                        <option
-                                            value="{{ $centre->id }}"
-                                            @selected($centre->id === (int)session('CentreUserCurrentCentreId'))
-                                        >{{ $centre->name }}</option>
+                                    @foreach ($groupedCentres as $programme => $centres)
+                                        @if ($groupedCentres->count() > 1)
+                                            <optgroup label="{{ config('arc.programmes')[$programme] ?? $programme }}">
+                                        @endif
+                                        @foreach ($centres as $centre)
+                                            <option
+                                                value="{{ $centre->id }}"
+                                                @selected($centre->id === $currentCentreId)
+                                            >{{ $centre->name }}</option>
+                                        @endforeach
+                                        @if ($groupedCentres->count() > 1)
+                                            </optgroup>
+                                        @endif
                                     @endforeach
                                 </select>
                             </form>

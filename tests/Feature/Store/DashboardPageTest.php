@@ -105,7 +105,8 @@ class DashboardPageTest extends StoreTestCase
             ->see($relevantRoute)
             ->see($otherRelevantRoute)
             ->see($mvlRoute)
-            ->dontSee($specificRoute)
+            // FM users are downloaders, so they can export their selected centre
+            ->see($specificRoute)
             ->dontSee("print-registrations")
         ;
     }

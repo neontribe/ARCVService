@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Store;
 
 use App\Http\Controllers\Controller;
 use App\Registration;
-use Auth;
 use Carbon\Carbon;
 use Carbon\CarbonInterval;
 use Carbon\CarbonPeriod;
@@ -19,7 +18,7 @@ class HistoryController extends Controller
         $disbursedBundlesQuery = $registration->bundles()->disbursed()->orderBy('disbursed_at', 'desc');
         /** @var Collection $disbursedBundles */
         $disbursedBundles = $disbursedBundlesQuery->get();
-        $programme = Auth::user()->centre->sponsor->programme;
+        $programme = $registration->centre->sponsor->programme;
 
 
         if ($disbursedBundles->count() > 0) {

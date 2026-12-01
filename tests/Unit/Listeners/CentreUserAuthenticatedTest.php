@@ -8,6 +8,8 @@ use App\Listeners\CentreUserAuthenticated;
 use App\Sponsor;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Tests\TestCase;
 
@@ -74,6 +76,24 @@ class CentreUserAuthenticatedTest extends TestCase
         // exists but is set null
         $this->assertTrue(Session::exists(self::KEY));
         $this->assertNull(Session::get(self::KEY));
+    }
+
+
+    public function testItDoesNotWarnForAHomeCentreWithIdZero(): void
+    {
+        $centre = factory(Centre::class)->create(['sponsor_id' => $this->sponsor->id]);
+        DB::table('centres')->where('id', $centre->id)->update(['id' => 0]);
+
+        $user = factory(CentreUser::class)->state('FMUser')->create();
+        $user->centres()->attach(0, ['homeCentre' => true]);
+
+        Log::spy();
+
+        $listener = new CentreUserAuthenticated();
+        $listener->handle(new Authenticated('store', $user->fresh()));
+
+        Log::shouldNotHaveReceived('warning');
+        $this->assertSame(0, Session::get(self::KEY));
     }
 
 

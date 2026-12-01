@@ -61,6 +61,7 @@ class CentreUsersSeeder extends Seeder
             ['', 'Tower Hamlet SP user', 'arc+thuser@neontribe.co.uk', 10],
             ['', 'Lambeth SP user', 'arc+lambethuser@neontribe.co.uk', 11],
             ['', 'Collecting user', 'arc+collectinguser@neontribe.co.uk', 'Collecting Centre'],
+            ['FMUser', 'ARC Admin User', 'arc+adminuser@neontribe.co.uk', 'ARC Admin'],
         ];
 
         foreach ($users as [$state, $name, $email, $centre]) {

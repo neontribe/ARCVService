@@ -116,6 +116,37 @@ class EditPageTest extends StoreTestCase
     }
 
 
+    public function testAnAdminCentreUserSeesAnSpRegistrationInItsOwnProgramme(): void
+    {
+        // An admin homed at a Standard centre
+        $this->assertSame(0, $this->centre->sponsor->programme);
+        config(['arc.admin_centre_id' => $this->centre->id]);
+        $admin = factory(CentreUser::class)->state('FMUser')->create();
+        $admin->centres()->attach($this->centre->id, ['homeCentre' => true]);
+
+        $this->actingAs($admin, 'store')
+            ->visit(URL::route('store.registration.edit', ['registration' => $this->spRegistration]))
+            ->seeStatusCode(200)
+            ->see('Voucher collectors')
+            ->see("Main Participant's full name");
+
+        // The view page is for households that have left
+        $this->spFamily->leaving_on = Carbon::now();
+        $this->spFamily->leaving_reason = config('arc.leaving_reasons')[0];
+        $this->spFamily->save();
+
+        $this->actingAs($admin, 'store')
+            ->visit(URL::route('store.registration.view', ['registration' => $this->spRegistration]))
+            ->seeStatusCode(200)
+            ->see('This household has 0 participants');
+
+        $this->actingAs($admin, 'store')
+            ->visit(URL::route('store.registration.collection-history', ['registration' => $this->spRegistration]))
+            ->seeStatusCode(200)
+            ->see('This household has not collected.');
+    }
+
+
     public function testItShowsAPrimaryCarerInput(): void
     {
         $pri_carer = $this->registration->family->carers->first();

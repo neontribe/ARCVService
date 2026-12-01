@@ -257,7 +257,7 @@ class RegistrationController extends Controller
         $data = [
             'user_name' => $user->name,
             'centre_name' => $user->centre?->name,
-            'programme' => $user->centre?->sponsor->programme,
+            'programme' => $registration->centre->sponsor->programme,
         ];
 
         // Get the registration, with deep eager-loaded Family (with Children and Carers)
@@ -314,7 +314,7 @@ class RegistrationController extends Controller
         $data = [
             'user_name' => $user->name,
             'centre_name' => $user->centre?->name,
-            'programme' => $user->centre?->sponsor->programme,
+            'programme' => $registration->centre->sponsor->programme,
         ];
 
         // Get the registration, with deep eager-loaded Family (with Children and Carers)

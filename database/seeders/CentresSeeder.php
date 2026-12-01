@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Centre;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class CentresSeeder extends Seeder
 {
@@ -45,5 +46,21 @@ class CentresSeeder extends Seeder
 
         // Collecting centre for collection testing - sponsor 12
         factory(Centre::class)->create(['name' => 'Collecting Centre', 'sponsor_id' => 12, 'can_collect' => 1]);
+
+        // Admin centre - created last so other seeded ids are unaffected, then moved to the admin id,
+        // because MySQL turns an inserted id of 0 into the next auto-increment value.
+        $admin = factory(Centre::class)->create(['name' => 'ARC Admin', 'sponsor_id' => 1]);
+        DB::table('centres')
+            ->where('id', $admin->id)
+            ->update(['id' => (int) config('arc.admin_centre_id')]);
+
+        // Give back the id we borrowed, so centres seeded later keep their expected ids.
+        match (DB::getDriverName()) {
+            'mysql' => DB::statement('ALTER TABLE centres AUTO_INCREMENT = 1'),
+            'sqlite' => DB::statement(
+                "UPDATE sqlite_sequence SET seq = (SELECT MAX(id) FROM centres) WHERE name = 'centres'"
+            ),
+            default => null,
+        };
     }
 }

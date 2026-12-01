@@ -114,6 +114,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The id of the "admin" centre. CentreUsers homed here may operate
+    | in centres of any programme.
+    |--------------------------------------------------------------------------
+     */
+    'admin_centre_id' => env('ARC_ADMIN_CENTRE_ID', 0),
+
+    /*
+    |--------------------------------------------------------------------------
     | Demographic fields for primary carer - ethnic background
     |
     |--------------------------------------------------------------------------

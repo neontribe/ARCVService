@@ -90,6 +90,25 @@ class VoucherManagerTest extends StoreTestCase
     }
 
 
+    public function testAnAdminCentreUserSeesAnSpRegistrationInItsOwnProgramme(): void
+    {
+        // An admin homed at a Standard centre
+        $this->assertSame(0, $this->centre->sponsor->programme);
+        config(['arc.admin_centre_id' => $this->centre->id]);
+
+        $spSponsor = factory(Sponsor::class)->create(['programme' => 1]);
+        $spCentre = factory(Centre::class)->create(['sponsor_id' => $spSponsor->id]);
+        $spRegistration = factory(Registration::class)->create(['centre_id' => $spCentre->id]);
+
+        $this->actingAs($this->fmUser, 'store')
+            ->visit(URL::route('store.registration.voucher-manager', [ 'registration' => $spRegistration ]))
+            ->seeStatusCode(200)
+            ->seeInElement('#this-family', 'Voucher Collectors')
+            ->see('Main Participant')
+            ->dontSee('This Family');
+    }
+
+
     public function testRVIDVisible(): void
     {
         // Check we can see "Their RV-ID is" on this page

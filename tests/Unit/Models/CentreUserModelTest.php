@@ -5,8 +5,10 @@ namespace Tests\Unit\Models;
 use App\Centre;
 use App\CentreUser;
 use App\Note;
+use App\Sponsor;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -185,5 +187,143 @@ class CentreUserModelTest extends TestCase
         $this->expectException(DomainException::class);
 
         CentreUser::withTrashed()->find($cu->id)->restore();
+    }
+
+    // -----------------------------------------------------------------------
+    // Admin centre users
+    // -----------------------------------------------------------------------
+
+    /**
+     * Builds an admin centre plus Standard and SP centres.
+     */
+    private function makeProgrammeCentres(): array
+    {
+        $standardSponsor = factory(Sponsor::class)->create(['programme' => 0]);
+        $spSponsor = factory(Sponsor::class)->create(['programme' => 1]);
+
+        $adminCentre = factory(Centre::class)->create(['name' => 'Admin', 'sponsor_id' => $standardSponsor->id]);
+        $standard = factory(Centre::class, 2)->create(['sponsor_id' => $standardSponsor->id]);
+        $sp = factory(Centre::class, 2)->create(['sponsor_id' => $spSponsor->id]);
+
+        config(['arc.admin_centre_id' => $adminCentre->id]);
+
+        return [$adminCentre, $standard, $sp];
+    }
+
+    private function makeUserHomedAt(Centre $centre, string $state = ''): CentreUser
+    {
+        $builder = factory(CentreUser::class);
+        if ($state !== '') {
+            $builder = $builder->state($state);
+        }
+        $user = $builder->create();
+        $user->centres()->attach($centre->id, ['homeCentre' => true]);
+        return $user->fresh();
+    }
+
+    public function testIsAdminCentreUser(): void
+    {
+        [$adminCentre, $standard] = $this->makeProgrammeCentres();
+
+        $this->assertTrue($this->makeUserHomedAt($adminCentre, 'FMUser')->isAdminCentreUser());
+        $this->assertTrue($this->makeUserHomedAt($adminCentre)->isAdminCentreUser());
+        $this->assertFalse($this->makeUserHomedAt($standard[0], 'FMUser')->isAdminCentreUser());
+        // no home centre at all
+        $this->assertFalse($this->centreUser->isAdminCentreUser());
+    }
+
+    public function testIsAdminCentreUserWhenAdminCentreIdIsZero(): void
+    {
+        $centre = factory(Centre::class)->create(['name' => 'ARC Admin']);
+        DB::table('centres')->where('id', $centre->id)->update(['id' => 0]);
+        config(['arc.admin_centre_id' => 0]);
+
+        $user = factory(CentreUser::class)->state('FMUser')->create();
+        $user->centres()->attach(0, ['homeCentre' => true]);
+        $user = $user->fresh();
+
+        $this->assertSame(0, $user->homeCentre->id);
+        $this->assertTrue($user->isAdminCentreUser());
+    }
+
+    public function testAdminRelevantCentresSpanAllProgrammes(): void
+    {
+        [$adminCentre, $standard, $sp] = $this->makeProgrammeCentres();
+        $admin = $this->makeUserHomedAt($adminCentre, 'FMUser');
+
+        $all = $admin->relevantCentres()->pluck('id');
+        $this->assertCount(5, $all);
+        foreach ($sp->merge($standard) as $centre) {
+            $this->assertTrue($admin->isRelevantCentre($centre));
+        }
+
+        $this->assertEqualsCanonicalizing($sp->pluck('id')->all(), $admin->relevantCentres(1)->pluck('id')->all());
+        $this->assertEqualsCanonicalizing(
+            $standard->pluck('id')->push($adminCentre->id)->all(),
+            $admin->relevantCentres(0)->pluck('id')->all()
+        );
+    }
+
+    public function testNonAdminFoodmattersUserOnlySeesStandardCentres(): void
+    {
+        [, $standard, $sp] = $this->makeProgrammeCentres();
+        $fm = $this->makeUserHomedAt($standard[0], 'FMUser');
+
+        $this->assertCount(3, $fm->relevantCentres());
+        $this->assertTrue($fm->isRelevantCentre($standard[1]));
+        $this->assertFalse($fm->isRelevantCentre($sp[0]));
+        $this->assertEqualsCanonicalizing($sp->pluck('id')->all(), $fm->relevantCentres(1)->pluck('id')->all());
+    }
+
+    public function testSwitchableCentresByProgrammeGroupsAndSorts(): void
+    {
+        $standardSponsor = factory(Sponsor::class)->create(['programme' => 0]);
+        $spSponsor = factory(Sponsor::class)->create(['programme' => 1]);
+        // create SP first, to check the keys are sorted
+        factory(Centre::class)->create(['name' => 'zeta SP', 'sponsor_id' => $spSponsor->id]);
+        factory(Centre::class)->create(['name' => 'Alpha SP', 'sponsor_id' => $spSponsor->id]);
+        $adminCentre = factory(Centre::class)->create(['name' => 'Middle', 'sponsor_id' => $standardSponsor->id]);
+        factory(Centre::class)->create(['name' => 'beta', 'sponsor_id' => $standardSponsor->id]);
+        factory(Centre::class)->create(['name' => 'Zulu', 'sponsor_id' => $standardSponsor->id]);
+        config(['arc.admin_centre_id' => $adminCentre->id]);
+
+        $grouped = $this->makeUserHomedAt($adminCentre, 'FMUser')->switchableCentresByProgramme();
+
+        $this->assertSame([0, 1], $grouped->keys()->all());
+        $this->assertSame(['beta', 'Middle', 'Zulu'], $grouped[0]->pluck('name')->all());
+        $this->assertSame(['Alpha SP', 'zeta SP'], $grouped[1]->pluck('name')->all());
+    }
+
+    public function testSwitchableCentresForNormalUserAreAssignedCentres(): void
+    {
+        [, $standard] = $this->makeProgrammeCentres();
+        $user = $this->makeUserHomedAt($standard[0]);
+        $user->centres()->attach($standard[1]->id, ['homeCentre' => false]);
+
+        $grouped = $user->switchableCentresByProgramme();
+
+        $this->assertSame([0], $grouped->keys()->all());
+        $this->assertEqualsCanonicalizing($standard->pluck('id')->all(), $grouped[0]->pluck('id')->all());
+    }
+
+    public function testAdminCanUseAnyCentreAsCurrentCentre(): void
+    {
+        [$adminCentre, , $sp] = $this->makeProgrammeCentres();
+        $admin = $this->makeUserHomedAt($adminCentre, 'FMUser');
+
+        session(['CentreUserCurrentCentreId' => $sp[0]->id]);
+
+        $this->assertSame($sp[0]->id, $admin->centre->id);
+    }
+
+    public function testNormalUserCannotUseUnassignedCentreAsCurrentCentre(): void
+    {
+        [, $standard, $sp] = $this->makeProgrammeCentres();
+        $user = $this->makeUserHomedAt($standard[0], 'FMUser');
+
+        session(['CentreUserCurrentCentreId' => $sp[0]->id]);
+
+        // falls back to the home centre
+        $this->assertSame($standard[0]->id, $user->centre->id);
     }
 }

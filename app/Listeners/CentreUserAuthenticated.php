@@ -22,7 +22,8 @@ class CentreUserAuthenticated
             $id = $event->user->homeCentre?->id
                 ?? $event->user->centres()->first()?->id;
 
-            if (!$event->user->homeCentre?->id) {
+            // strict null check; the admin centre's id is 0
+            if ($event->user->homeCentre?->id === null) {
                 Log::warning("Centre User {$event->user->id} does not have a home centre");
             }
 
