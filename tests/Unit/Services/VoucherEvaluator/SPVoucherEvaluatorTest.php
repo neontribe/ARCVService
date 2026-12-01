@@ -6,7 +6,6 @@ use App\Centre;
 use App\Child;
 use App\Evaluation;
 use App\Family;
-use App\Registration;
 use App\Sponsor;
 use App\Services\VoucherEvaluator\EvaluatorFactory;
 use Carbon\Carbon;
@@ -24,12 +23,18 @@ class SPVoucherEvaluatorTest extends TestCase
         'DeductFromCarer' => ['reason' => 'Family|', 'value' => -7],
     ];
 
+    public const NOTICE_TYPES = [
+        'ChildIsAlmostPrimarySchoolAge' => ['reason' => 'Child|almost primary school age'],
+    ];
+
+    // A fixed "now" for date-sensitive school start tests; see pinClockForSchoolStart().
+    private const PINNED_NOW = '2026-07-15 12:00:00';
+
     private $rulesMods = [];
 
     private $family;
     private $underOne;
     private $isAlmostOne;
-    private $readyForPrimarySchool;
 
     protected function setUp(): void
     {
@@ -110,8 +115,24 @@ class SPVoucherEvaluatorTest extends TestCase
         ]);
         $this->isPrimarySchool = factory(Child::class)->state('isPrimarySchoolAge')->make();
         $this->underOne = factory(Child::class)->state('underOne')->make();
-        $this->readyForPrimarySchool = factory(Child::class)->state('readyForPrimarySchool')->make();
         $this->isAlmostOne = factory(Child::class)->state('almostOne')->make();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    /**
+     * Pins "now" to a month before an August school start.
+     *
+     * Must be called before building the child and the evaluator, as both read the clock.
+     */
+    private function pinClockForSchoolStart(): void
+    {
+        Carbon::setTestNow(Carbon::parse(self::PINNED_NOW));
+        Config::set('arc.school_month', 8);
     }
 
 
@@ -150,11 +171,18 @@ class SPVoucherEvaluatorTest extends TestCase
 
     public function testSocialPrescriptionUsersDontSeeNoticesForPrimary(): void
     {
-        Config::set('arc.school_month', Carbon::now()->addMonth()->month);
-        $this->family->children()->save($this->readyForPrimarySchool);
+        // Pin the clock to the month before school starts, so the child really is almost primary school age.
+        $this->pinClockForSchoolStart();
+        $readyForPrimarySchool = factory(Child::class)->state('readyForPrimarySchool')->make();
+
+        // Control: the standard rules do notice this child.
+        $evaluation = EvaluatorFactory::make()->evaluate($readyForPrimarySchool);
+        $this->assertContains(self::NOTICE_TYPES['ChildIsAlmostPrimarySchoolAge'], $evaluation["notices"]);
+
+        // The SP rules don't.
         $rulesMods = collect($this->rulesMods["credit-sp"]);
         $evaluator = EvaluatorFactory::make($rulesMods);
-        $evaluation = $evaluator->evaluate($this->family);
+        $evaluation = $evaluator->evaluate($readyForPrimarySchool);
         $notices = $evaluation["notices"];
         $this->assertCount(0, $notices);
     }
