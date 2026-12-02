@@ -118,6 +118,14 @@ class ServiceRoutesTest extends StoreTestCase
             ->assertResponseStatus(200);
     }
 
+    public function testUnauthenticatedHeadRequestCannotAccessDashboard(): void
+    {
+        Auth::logout();
+        $response = $this->call('HEAD', route('admin.dashboard'));
+
+        $this->assertTrue($response->isRedirect(route('admin.login')));
+    }
+
 
     public function testRouteGates(): void
     {
