@@ -573,11 +573,29 @@ $factory->define(App\Carer::class, function (Faker\Generator $faker) {
     ];
 });
 
-// Random Age Child
-$factory->define(App\Child::class, function (Faker\Generator $faker) {
+/**
+ * Random DOB, a whole number of months from the start of "now"'s month.
+ * Uses Carbon (not Faker's dateTimeBetween) so it respects Carbon::setTestNow().
+ */
+$randomDobInMonths = static function (Faker\Generator $faker, int $fromMonths, int $toMonths): Carbon {
+    return Carbon::now()->startOfMonth()->addMonthsNoOverflow($faker->numberBetween($fromMonths, $toMonths));
+};
 
-    $dob = Carbon::createFromTimestamp($faker->dateTimeBetween('-6 years', '+9 months')->getTimestamp());
-    $dob = $dob->startOfMonth();
+/**
+ * The year of the next Scottish school start (arc.scottish_school_month), counting this month.
+ */
+$nextScottishSchoolStartYear = static function (): int {
+    $now = Carbon::now();
+    return ($now->month <= (int) config('arc.scottish_school_month'))
+        ? $now->year
+        : $now->year + 1;
+};
+
+// Random Age Child
+$factory->define(App\Child::class, function (Faker\Generator $faker) use ($randomDobInMonths) {
+
+    // -6 years to +9 months
+    $dob = $randomDobInMonths($faker, -72, 9);
     return [
         'born' => $dob->isPast(),
         'dob' => $dob->toDateTimeString(),
@@ -594,10 +612,9 @@ $factory->state(App\Child::class, 'unverified', function (Faker\Generator $faker
 
 
 // Child - unborn
-$factory->state(App\Child::class, 'unbornChild', function (Faker\Generator $faker) {
+$factory->state(App\Child::class, 'unbornChild', function (Faker\Generator $faker) use ($randomDobInMonths) {
 
-    $dob = Carbon::createFromTimestamp($faker->dateTimeBetween('+2 month', '+8 months')->getTimestamp());
-    $dob = $dob->startOfMonth();
+    $dob = $randomDobInMonths($faker, 2, 8);
 
     return [
         'born' => $dob->isPast(),
@@ -629,10 +646,9 @@ $factory->state(App\Child::class, 'almostOne', function (Faker\Generator $faker)
 });
 
 // Child - under 1
-$factory->state(App\Child::class, 'underOne', function (Faker\Generator $faker) {
+$factory->state(App\Child::class, 'underOne', function (Faker\Generator $faker) use ($randomDobInMonths) {
 
-    $dob = Carbon::createFromTimestamp($faker->dateTimeBetween('-10 months', '-2 months')->getTimestamp());
-    $dob = $dob->startOfMonth();
+    $dob = $randomDobInMonths($faker, -10, -2);
 
     return [
         'born' => $dob->isPast(),
@@ -641,10 +657,12 @@ $factory->state(App\Child::class, 'underOne', function (Faker\Generator $faker) 
 });
 
 // Child - Between One and Primary School Age
-$factory->state(App\Child::class, 'betweenOneAndPrimarySchoolAge', function (Faker\Generator $faker) {
+$factory->state(
+    App\Child::class,
+    'betweenOneAndPrimarySchoolAge',
+    function (Faker\Generator $faker) use ($randomDobInMonths) {
 
-    $dob = Carbon::createFromTimestamp($faker->dateTimeBetween('-32 months', '-14 months')->getTimestamp());
-    $dob = $dob->startOfMonth();
+    $dob = $randomDobInMonths($faker, -32, -14);
 
     return [
         'born' => $dob->isPast(),
@@ -665,10 +683,14 @@ $factory->state(App\Child::class, 'readyForPrimarySchool', function (Faker\Gener
 });
 
 // Child - ready for Primary School when the school_month rolls around
-$factory->state(App\Child::class, 'readyForScottishPrimarySchool', function (Faker\Generator $faker) {
+$factory->state(
+    App\Child::class,
+    'readyForScottishPrimarySchool',
+    function (Faker\Generator $faker) use ($nextScottishSchoolStartYear) {
 
-    // Make a child who's turning 5 before school starts, so ready for school and not eligible to defer
-    $dob = Carbon::now()->month(4)->startOfMonth()->subYears(5);
+    // Make a child who turns 5 in April before the next school start, so ready for school and not eligible to defer.
+    // Assumes a school month after April (default August).
+    $dob = Carbon::create($nextScottishSchoolStartYear() - 5, 4, 1);
 
     return [
         'born' => $dob->isPast(),
@@ -677,10 +699,10 @@ $factory->state(App\Child::class, 'readyForScottishPrimarySchool', function (Fak
 });
 
 // Child - ready for Primary School in Scotland, but will still be four.
-$factory->state(App\Child::class, 'canDefer', function (Faker\Generator $faker) {
+$factory->state(App\Child::class, 'canDefer', function (Faker\Generator $faker) use ($nextScottishSchoolStartYear) {
 
-    // Make a child who's four at school start (born Jan/Feb or Sept-Dec)
-    $dob = Carbon::now()->month(1)->startOfMonth()->subYears(4);
+    // Make a child who's four at the next school start (born Jan/Feb or Sept-Dec); January here.
+    $dob = Carbon::create($nextScottishSchoolStartYear() - 4, 1, 1);
 
     return [
         'born' => $dob->isPast(),
@@ -689,10 +711,11 @@ $factory->state(App\Child::class, 'canDefer', function (Faker\Generator $faker) 
 });
 
 // Child - ready for Primary School in Scotland, but won't be four.
-$factory->state(App\Child::class, 'canNotDefer', function (Faker\Generator $faker) {
+$factory->state(App\Child::class, 'canNotDefer', function (Faker\Generator $faker) use ($nextScottishSchoolStartYear) {
 
-    // Make a child who's five at school start (born March-August)
-    $dob = Carbon::now()->month(4)->startOfMonth()->subYears(5);
+    // Make a child who's five at the next school start (born March-August); April here.
+    // Assumes a school month after April (default August).
+    $dob = Carbon::create($nextScottishSchoolStartYear() - 5, 4, 1);
 
     return [
         'born' => $dob->isPast(),
@@ -701,10 +724,10 @@ $factory->state(App\Child::class, 'canNotDefer', function (Faker\Generator $fake
 });
 
 // Child - over School Age
-$factory->state(App\Child::class, 'isPrimarySchoolAge', function (Faker\Generator $faker) {
+$factory->state(App\Child::class, 'isPrimarySchoolAge', function (Faker\Generator $faker) use ($randomDobInMonths) {
 
-    $dob = Carbon::createFromTimestamp($faker->dateTimeBetween('-10 years', '-6 years')->getTimestamp());
-    $dob = $dob->startOfMonth();
+    // -10 years to -6 years
+    $dob = $randomDobInMonths($faker, -120, -72);
 
     return [
         'born' => $dob->isPast(),
@@ -725,10 +748,10 @@ $factory->state(App\Child::class, 'readyForSecondarySchool', function (Faker\Gen
 });
 
 // Child - over Primary School Age
-$factory->state(App\Child::class, 'isSecondarySchoolAge', function (Faker\Generator $faker) {
+$factory->state(App\Child::class, 'isSecondarySchoolAge', function (Faker\Generator $faker) use ($randomDobInMonths) {
 
-    $dob = Carbon::createFromTimestamp($faker->dateTimeBetween('-17 years', '-12 years')->getTimestamp());
-    $dob = $dob->startOfMonth();
+    // -17 years to -12 years
+    $dob = $randomDobInMonths($faker, -204, -144);
 
     return [
         'born' => $dob->isPast(),

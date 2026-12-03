@@ -24,6 +24,9 @@ class EditPageTest extends StoreTestCase
 {
     use RefreshDatabase;
 
+    // A fixed "now" for date-sensitive Scottish school start tests; see pinClockForScottishSchoolStart().
+    private const PINNED_NOW = '2026-07-15 12:00:00';
+
     /**
      * @var Centre $centre
      * @var CentreUser $centreUser
@@ -113,6 +116,24 @@ class EditPageTest extends StoreTestCase
         // The registration factory gives the family kids, so get rid of them
         // so we can be more specific.
         $this->spFamily->children()->delete();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    /**
+     * Pins "now" to a month before an August school start.
+     *
+     * Must be called before building the child and visiting the page, as both read the clock.
+     * Without this, a "school starts next month" setup breaks in December.
+     */
+    private function pinClockForScottishSchoolStart(): void
+    {
+        Carbon::setTestNow(Carbon::parse(self::PINNED_NOW));
+        Config::set('arc.scottish_school_month', 8);
     }
 
 
@@ -460,9 +481,12 @@ class EditPageTest extends StoreTestCase
 
     public function testICanSeeAScottishChildCanBeDeferred(): void
     {
-        Config::set('arc.scottish_school_month', Carbon::now()->month + 1);
+        // Pin the clock to the month before school starts, so it's year-rollover safe.
+        $this->pinClockForScottishSchoolStart();
         $canDefer = factory(Child::class)->state('canDefer')->make();
         $this->scottishFamily->children()->save($canDefer);
+        // The child really is deferrable under the Scottish rules.
+        $this->assertTrue($canDefer->fresh()->can_defer);
         $inputID = "children[" . $canDefer->id . "][deferred]";
         $selector = 'input[id=\'' . $inputID . '\']';
         $this->actingAs($this->scottishCentreUser, 'store')
@@ -476,9 +500,12 @@ class EditPageTest extends StoreTestCase
 
     public function testICanDeferAScottishChild(): void
     {
-        Config::set('arc.scottish_school_month', Carbon::now()->month + 1);
+        // Pin the clock to the month before school starts, so it's year-rollover safe.
+        $this->pinClockForScottishSchoolStart();
         $canDefer = factory(Child::class)->state('canDefer')->make();
         $this->scottishFamily->children()->save($canDefer);
+        // The child really is deferrable under the Scottish rules.
+        $this->assertTrue($canDefer->fresh()->can_defer);
         $this->seeInDatabase('children', [
             'id' => $canDefer->id,
             'deferred' => 0,

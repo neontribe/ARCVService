@@ -37,6 +37,9 @@ class ScottishVoucherEvaluatorTest extends TestCase
         'FamilyIsPregnant' => ['reason' => 'Family|pregnant', 'value' => 4],
     ];
 
+    // A fixed "now" for date-sensitive Scottish school start tests; see pinClockForScottishSchoolStart().
+    private const PINNED_NOW = '2026-07-15 12:00:00';
+
     private array $rulesMods = [];
 
     private $family;
@@ -47,9 +50,7 @@ class ScottishVoucherEvaluatorTest extends TestCase
     private $underOne;
     private $isSecondarySchoolAge;
     private $isAlmostOne;
-    private $readyForScottishPrimarySchool;
     private $readyForSecondarySchool;
-    private $canDefer;
 
     protected function setUp(): void
     {
@@ -150,10 +151,27 @@ class ScottishVoucherEvaluatorTest extends TestCase
         $this->underOne = factory(Child::class)->state('underOne')->make();
         $this->isSecondarySchoolAge = factory(Child::class)->state('isSecondarySchoolAge')->make();
         $this->isAlmostOne = factory(Child::class)->state('almostOne')->make();
-        $this->readyForScottishPrimarySchool = factory(Child::class)->state('readyForScottishPrimarySchool')->make();
         $this->readyForSecondarySchool = factory(Child::class)->state('readyForSecondarySchool')->make();
-        $this->canDefer = factory(Child::class)->state('canDefer')->make();
         $this->canNotDefer = factory(Child::class)->state('canNotDefer')->make();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    /**
+     * Pins "now" to a month before an August school start.
+     *
+     * Must be called before building the child and the evaluator, as both read the clock.
+     * Without this, a "school starts next month" setup rolls into next year in December,
+     * while the factory DOBs are based on the current year, so no notices are raised.
+     */
+    private function pinClockForScottishSchoolStart(): void
+    {
+        Carbon::setTestNow(Carbon::parse(self::PINNED_NOW));
+        Config::set('arc.scottish_school_month', 8);
     }
 
 
@@ -251,12 +269,13 @@ class ScottishVoucherEvaluatorTest extends TestCase
 
     public function testItNoticesWhenAChildIsAlmostPrimarySchoolAge(): void
     {
-        // Need to change the values we use for school start to next month's integer
-        Config::set('arc.scottish_school_month', Carbon::now()->addMonthsNoOverflow(1)->month);
+        // Pin the clock to the month before school starts, so it's year-rollover safe.
+        $this->pinClockForScottishSchoolStart();
+        $readyForScottishPrimarySchool = factory(Child::class)->state('readyForScottishPrimarySchool')->make();
 
         $rulesMod = collect($this->rulesMods["credit-primary"]);
         $evaluator = EvaluatorFactory::make($rulesMod);
-        $evaluation = $evaluator->evaluate($this->readyForScottishPrimarySchool);
+        $evaluation = $evaluator->evaluate($readyForScottishPrimarySchool);
         $notices = $evaluation["notices"];
 
         // Check there's one, because no other event is pending.
@@ -270,12 +289,13 @@ class ScottishVoucherEvaluatorTest extends TestCase
 
     public function testItNoticesWhenAChildCanDefer(): void
     {
-        // Need to change the values we use for school start to next month's integer
-        Config::set('arc.scottish_school_month', Carbon::now()->addMonthsNoOverflow(1)->month);
+        // Pin the clock to the month before school starts, so it's year-rollover safe.
+        $this->pinClockForScottishSchoolStart();
+        $canDefer = factory(Child::class)->state('canDefer')->make();
 
         $rulesMod = collect($this->rulesMods["credit-primary"]);
         $evaluator = EvaluatorFactory::make($rulesMod);
-        $evaluation = $evaluator->evaluate($this->canDefer);
+        $evaluation = $evaluator->evaluate($canDefer);
         $notices = $evaluation["notices"];
 
         // Check there's one
