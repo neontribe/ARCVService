@@ -4,6 +4,7 @@ namespace Tests\Unit\Controllers\Store;
 
 use App\Centre;
 use App\CentreUser;
+use App\Delivery;
 use App\Registration;
 use App\Sponsor;
 use App\Voucher;
@@ -67,8 +68,10 @@ class CentreControllerTest extends StoreTestCase
         // Add some bundles
         $this->registrations->each(function ($registration, $key) {
             $bundle = $registration->currentBundle();
-            // Add some random vouchers
+            // Add some random vouchers, delivered so they can be bundled
             $vouchers = factory(Voucher::class, rand(1, 3) * 3)->state('dispatched')->create();
+            factory(Delivery::class)->create(['centre_id' => $registration->centre_id])
+                ->vouchers()->saveMany($vouchers);
             $bundle->alterVouchers($vouchers, [], $bundle);
             // set it to be disbursed some time in the past, with some variation.
             $bundle->disbursed_at = Carbon::today()->startOfDay()->addHour($key);
@@ -77,8 +80,10 @@ class CentreControllerTest extends StoreTestCase
 
         $this->spRegistrations->each(function ($registration, $key) {
             $bundle = $registration->currentBundle();
-            // Add some random vouchers
+            // Add some random vouchers, delivered so they can be bundled
             $vouchers = factory(Voucher::class, rand(1, 3) * 3)->state('dispatched')->create();
+            factory(Delivery::class)->create(['centre_id' => $registration->centre_id])
+                ->vouchers()->saveMany($vouchers);
             $bundle->alterVouchers($vouchers, [], $bundle);
             // set it to be disbursed some time in the past, with some variation.
             $bundle->disbursed_at = Carbon::today()->startOfDay()->addHour($key);

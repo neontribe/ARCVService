@@ -5,6 +5,7 @@ namespace Tests\Unit\Models;
 use App\Carer;
 use App\Centre;
 use App\CentreUser;
+use App\Delivery;
 use App\Family;
 use Auth;
 use App\Bundle;
@@ -176,5 +177,93 @@ class BundleModelTest extends TestCase
 
         // See the new bundle is still empty.
         $this->assertEquals(0, $this->bundle->vouchers()->count());
+    }
+
+    public function testItCannotAddAnUndeliveredVoucher(): void
+    {
+        $voucher = factory(Voucher::class)->state('dispatched')->create();
+        $this->assertNull($voucher->delivery_id);
+
+        $errors = $this->bundle->addVouchers([$voucher->code]);
+
+        $this->assertEquals(['undelivered' => [$voucher->code]], $errors);
+        $this->assertNull($voucher->fresh()->bundle_id);
+        $this->assertEquals(0, $this->bundle->vouchers()->count());
+    }
+
+    public function testItCanAddADeliveredVoucher(): void
+    {
+        $delivery = factory(Delivery::class)->create();
+        $voucher = factory(Voucher::class)->state('dispatched')->create();
+        $delivery->vouchers()->save($voucher);
+
+        $errors = $this->bundle->addVouchers([$voucher->code]);
+
+        $this->assertEmpty($errors);
+        $this->assertEquals($this->bundle->id, $voucher->fresh()->bundle_id);
+    }
+
+    public function testItAddsDeliveredVouchersAndReportsUndeliveredOnes(): void
+    {
+        $delivery = factory(Delivery::class)->create();
+        $delivered = factory(Voucher::class, 2)->state('dispatched')->create();
+        $delivery->vouchers()->saveMany($delivered);
+        $undelivered = factory(Voucher::class)->state('dispatched')->create();
+
+        $codes = $delivered->pluck('code')->push($undelivered->code)->all();
+        $errors = $this->bundle->addVouchers($codes);
+
+        $this->assertEquals(['undelivered' => [$undelivered->code]], $errors);
+        $this->assertEqualsCanonicalizing(
+            $delivered->pluck('code')->all(),
+            $this->bundle->vouchers()->pluck('code')->all()
+        );
+        $this->assertNull($undelivered->fresh()->bundle_id);
+    }
+
+    public function testItCanRemoveAnUndeliveredVoucher(): void
+    {
+        // Simulate a voucher that was bundled before the delivery rule existed.
+        $voucher = factory(Voucher::class)->state('dispatched')->create();
+        $voucher->bundle()->associate($this->bundle);
+        $voucher->save();
+        $this->assertNull($voucher->delivery_id);
+
+        $errors = $this->bundle->alterVouchers(collect([$voucher->fresh()]), [], null);
+
+        $this->assertEmpty($errors);
+        $this->assertNull($voucher->fresh()->bundle_id);
+        $this->assertEquals(0, $this->bundle->vouchers()->count());
+    }
+
+    public function testItCanAddAVoucherDeliveredToAnotherCentre(): void
+    {
+        $userCentre = factory(Centre::class)->create();
+        $otherCentre = factory(Centre::class)->create();
+        $user = factory(CentreUser::class)->create(['centre_id' => $userCentre->id]);
+        Auth::login($user);
+
+        $delivery = factory(Delivery::class)->create(['centre_id' => $otherCentre->id]);
+        $voucher = factory(Voucher::class)->state('dispatched')->create();
+        $delivery->vouchers()->save($voucher);
+
+        $errors = $this->bundle->addVouchers([$voucher->code]);
+
+        $this->assertEmpty($errors);
+        $this->assertEquals($this->bundle->id, $voucher->fresh()->bundle_id);
+    }
+
+    public function testBundledTakesPriorityOverUndelivered(): void
+    {
+        $otherBundle = factory(Bundle::class)->create();
+        $voucher = factory(Voucher::class)->state('dispatched')->create();
+        $voucher->bundle()->associate($otherBundle);
+        $voucher->save();
+
+        $errors = $this->bundle->addVouchers([$voucher->code]);
+
+        $this->assertArrayHasKey('bundled', $errors);
+        $this->assertArrayNotHasKey('undelivered', $errors);
+        $this->assertEquals($otherBundle->id, $voucher->fresh()->bundle_id);
     }
 }

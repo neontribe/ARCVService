@@ -3,6 +3,7 @@ namespace Database\Seeders;
 
 use App\Centre;
 use App\CentreUser;
+use App\Delivery;
 use App\Registration;
 use App\User;
 use App\Voucher;
@@ -112,13 +113,22 @@ class TestActiveUsersSeeder extends Seeder
                 /** @var Bundle $bundle */
                 $bundle = $reg->currentBundle();
 
-                // Create three random vouchers and transition to dispatched, then bundle
+                // Create three random vouchers and transition to dispatched, then deliver and bundle
                 /** @var Collection $vs */
                 $vs = factory(Voucher::class, 3)->state('printed')
                     ->create()
                     ->each(function (Voucher $v) {
                         $v->applyTransition('dispatch');
                     });
+
+                // Generate a corresponding delivery, as vouchers must be delivered before they can be bundled
+                $delivery = factory(Delivery::class)->create([
+                    'centre_id' => $c->id,
+                    'dispatched_at' => $data["bundle"]->copy()->subDays(10),
+                    // These are random and will not be a proper range, but should be identifiable with this.
+                    'range' => $vs[0]->code . '-' . $vs[2]->code,
+                ]);
+                $delivery->vouchers()->saveMany($vs);
 
                 // Ask bundle to add these vouchers.
                 $bundle->addVouchers($vs->pluck('code')->toArray());

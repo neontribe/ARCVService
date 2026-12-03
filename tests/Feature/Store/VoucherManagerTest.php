@@ -6,6 +6,7 @@ use Tests\StoreTestCase;
 use App\Centre;
 use App\CentreUser;
 use App\Child;
+use App\Delivery;
 use App\Evaluation;
 use App\Family;
 use App\Registration;
@@ -66,11 +67,15 @@ class VoucherManagerTest extends StoreTestCase
 
         Auth::login($this->fmUser);
 
+        // Vouchers must have been delivered to a centre before they can be bundled.
+        $delivery = factory(Delivery::class)->create(['centre_id' => $this->centre->id]);
+
         foreach ($this->testCodes as $testCode) {
             $voucher = factory(Voucher::class)->state('printed')->create([
                 'code' => $testCode
             ]);
             $voucher->applyTransition('dispatch');
+            $delivery->vouchers()->save($voucher);
         }
 
         Auth::logout();
