@@ -37,17 +37,16 @@ Route::middleware('auth:api')->group(function () {
 
         Route::get('traders/{trader}/vouchers', [TraderController::class, 'showVouchers'])
             ->name('api.trader.vouchers')
-            ->middleware(['setEtag', 'ifNoneMatch'])
+            ->middleware('etag')
             ->whereNumber('trader');
 
         Route::get('traders/{trader}/voucher-history', [TraderController::class, 'showVoucherHistory'])
             ->name('api.trader.voucher-history')
-            ->middleware(['setEtag', 'ifNoneMatch'])
+            ->middleware('etag')
             ->whereNumber('trader');
 
         Route::post('traders/{trader}/voucher-history-email', [TraderController::class, 'emailVoucherHistory'])
             ->name('api.trader.voucher-history-email')
-            ->middleware(['setEtag', 'ifNoneMatch'])
             ->whereNumber('trader');
     });
 

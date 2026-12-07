@@ -279,6 +279,34 @@ class TraderControllerTest extends TestCase
     }
 
     /**
+     * Tests the email voucher history route never emits an ETag or a 304,
+     * even when the client sends a matching If-None-Match.
+     */
+    public function testEmailVoucherHistoryHasNoEtags(): void
+    {
+        Mail::fake();
+
+        $this->user->traders()->sync([1]);
+        $body = json_encode(['message' => trans('api.messages.email_voucher_history')]);
+
+        $this->actingAs($this->user, 'api')
+            ->json(
+                'POST',
+                route('api.trader.voucher-history-email', 1),
+                ['submission_date' => null],
+                ['If-None-Match' => '"' . md5($body) . '"']
+            )
+            ->assertStatus(200)
+            ->assertHeaderMissing('etag')
+            ->assertJson([
+                'message' => trans('api.messages.email_voucher_history')
+            ])
+        ;
+
+        Mail::assertSent(VoucherHistoryEmail::class);
+    }
+
+    /**
      * Tests the voucher history not emailed to user not auth'd for trader.
      */
     public function testEmailVoucherHistoryToNonAuthdUser(): void
