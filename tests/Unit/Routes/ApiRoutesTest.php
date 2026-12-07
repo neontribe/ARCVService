@@ -184,6 +184,61 @@ class ApiRoutesTest extends TestCase
             ->assertStatus(304);
     }
 
+    public function testVouchersRouteEtagIsQuotedMd5OfBody(): void
+    {
+        $trader = factory(Trader::class)->create();
+        $this->user->traders()->sync([$trader->id]);
+
+        $response = $this->actingAs($this->user, 'api')
+            ->json('GET', route('api.trader.vouchers', $trader));
+
+        $response->assertStatus(200)
+            ->assertHeader('etag', '"' . md5($response->getContent()) . '"');
+    }
+
+    public function testVouchersRoute200sWithUnknownEtag(): void
+    {
+        $trader = factory(Trader::class)->create();
+        $this->user->traders()->sync([$trader->id]);
+
+        $response = $this->actingAs($this->user, 'api')
+            ->json('GET', route('api.trader.vouchers', $trader), [], ['If-None-Match' => '"not-a-match"']);
+
+        $response->assertStatus(200);
+        $this->assertNotEmpty($response->getContent());
+    }
+
+    public function testVouchersRoute304sWithWeakEtag(): void
+    {
+        $trader = factory(Trader::class)->create();
+        $this->user->traders()->sync([$trader->id]);
+
+        $etag = $this->actingAs($this->user, 'api')
+            ->json('GET', route('api.trader.vouchers', $trader))
+            ->headers->get('etag');
+
+        $this->actingAs($this->user, 'api')
+            ->json('GET', route('api.trader.vouchers', $trader), [], ['If-None-Match' => 'W/' . $etag])
+            ->assertStatus(304);
+    }
+
+    public function testVouchersRouteHasNoEtagsWhenDisabled(): void
+    {
+        $trader = factory(Trader::class)->create();
+        $this->user->traders()->sync([$trader->id]);
+
+        $etag = $this->actingAs($this->user, 'api')
+            ->json('GET', route('api.trader.vouchers', $trader))
+            ->headers->get('etag');
+
+        config(['etag.enabled' => false]);
+
+        $this->actingAs($this->user, 'api')
+            ->json('GET', route('api.trader.vouchers', $trader), [], ['If-None-Match' => $etag])
+            ->assertStatus(200)
+            ->assertHeaderMissing('etag');
+    }
+
     public function testUnauthenticatedDontShowTraderVouchersRoute(): void
     {
         $this->json('GET', route('api.trader.vouchers', 1))
