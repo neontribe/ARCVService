@@ -5,7 +5,7 @@ namespace Tests\Unit\Passport;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\User;
-use DB;
+use Laravel\Passport\ClientRepository;
 
 class RoutesTest extends TestCase
 {
@@ -20,16 +20,30 @@ class RoutesTest extends TestCase
         $this->withoutMockingConsoleOutput();
 
         $this->user = factory(User::class)->create();
-        $this->artisan('passport:client', [
-            '--no-interaction' => true,
-            '--password' => null,
-        ]);
 
-        // fetch client for id and secret
-        $this->client = DB::table('oauth_clients')
-            ->where('password_client', 1)
-            ->first()
-        ;
+        // Passport 13 stores hashed secrets; the plain one is only on the new client
+        $this->client = app(ClientRepository::class)->createPasswordGrantClient(
+            name: 'Test Password Grant Client',
+            provider: 'users',
+            confidential: true,
+        );
+    }
+
+    public function testGetAccessTokenWhenUserIdMatchesClientId(): void
+    {
+        // see laravel/passport#1912: integer user and client IDs must not collide
+        $user = User::find($this->client->id)
+            ?? factory(User::class)->create(['id' => $this->client->id]);
+        $this->assertEquals($this->client->id, $user->id);
+
+        $this->post('/oauth/token', [
+            'grant_type' => 'password',
+            'client_id' => $this->client->id,
+            'client_secret' => $this->client->plainSecret,
+            'username' => $user->email,
+            'password' => 'secret',
+            'scope' => '',
+        ])->assertOk()->assertJsonStructure(['access_token', 'refresh_token']);
     }
 
     public function testGetAccessTokenWithGoodCredentials(): void
@@ -37,7 +51,7 @@ class RoutesTest extends TestCase
         $this->post('/oauth/token', [
             'grant_type' => 'password',
             'client_id' => $this->client->id,
-            'client_secret' => $this->client->secret,
+            'client_secret' => $this->client->plainSecret,
             'username' => $this->user->email,
             'password' => 'secret',
             'scope' => '',
@@ -49,7 +63,7 @@ class RoutesTest extends TestCase
         $response = $this->post('/oauth/token', [
             'grant_type' => 'password',
             'client_id' => $this->client->id + 1,
-            'client_secret' => $this->client->secret,
+            'client_secret' => $this->client->plainSecret,
             'username' => $this->user->email,
             'password' => 'secret',
             'scope' => '',
@@ -58,7 +72,6 @@ class RoutesTest extends TestCase
         $this->assertEquals([
             'error' => 'invalid_client',
             'error_description' => 'Client authentication failed',
-            'message' => 'Client authentication failed',
         ], json_decode($response, true));
     }
 
@@ -76,7 +89,6 @@ class RoutesTest extends TestCase
         $this->assertEquals([
             'error' => 'invalid_client',
             'error_description' => 'Client authentication failed',
-            'message' => 'Client authentication failed',
         ], json_decode($response, true));
     }
 
@@ -85,7 +97,7 @@ class RoutesTest extends TestCase
         $response = $this->post('/oauth/token', [
             'grant_type' => 'password',
             'client_id' => $this->client->id,
-            'client_secret' => $this->client->secret,
+            'client_secret' => $this->client->plainSecret,
             'username' => 'nottheusersname',
             'password' => 'secret',
             'scope' => '',
@@ -95,7 +107,6 @@ class RoutesTest extends TestCase
             [
                 'error' => 'invalid_grant',
                 'error_description' => 'The user credentials were incorrect.',
-                'message' => 'The user credentials were incorrect.',
             ],
             json_decode($response, true)
         );
@@ -106,7 +117,7 @@ class RoutesTest extends TestCase
         $response = $this->post('/oauth/token', [
             'grant_type' => 'password',
             'client_id' => $this->client->id,
-            'client_secret' => $this->client->secret,
+            'client_secret' => $this->client->plainSecret,
             'username' => $this->user->email,
             'password' => 'notthesecret',
             'scope' => '',
@@ -116,7 +127,6 @@ class RoutesTest extends TestCase
             [
                 'error' => 'invalid_grant',
                 'error_description' => 'The user credentials were incorrect.',
-                'message' => 'The user credentials were incorrect.',
             ],
             json_decode($response, true)
         );
