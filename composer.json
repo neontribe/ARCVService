@@ -1,7 +1,7 @@
 {
   "name": "neontribe/arcvservice",
   "description": "ARCV Service",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "keywords": [],
   "license": "proprietary",
   "type": "project",
@@ -91,6 +91,9 @@
     "optimize-autoloader": true,
     "platform": {
       "php": "8.3.0"
+    },
+    "allow-plugins": {
+      "php-http/discovery": true
     }
   }
 }
