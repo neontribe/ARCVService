@@ -169,7 +169,7 @@ class TradersController extends Controller
 
             // process the data into an array
             $history = TraderController::historyGroupByDate($histories);
-            
+
         }
 
         $history = (new LengthAwarePaginator(
