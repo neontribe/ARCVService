@@ -39,7 +39,7 @@ abstract class MysqlStoreTestCase extends BaseTestCase
         if ($driver !== 'mysql') {
             $this->originalConnection = $connection;
             config(['database.default' => self::TESTING_MYSQL_FALLBACK]);
-            config(['passport.storage.database.connection' => self::TESTING_MYSQL_FALLBACK]);
+            config(['passport.connection' => self::TESTING_MYSQL_FALLBACK]);
         }
 
         // Try to migrate — skip gracefully if MySQL is unreachable
@@ -63,7 +63,7 @@ abstract class MysqlStoreTestCase extends BaseTestCase
     {
         if ($this->originalConnection !== null) {
             config(['database.default' => $this->originalConnection]);
-            config(['passport.storage.database.connection' => $this->originalConnection]);
+            config(['passport.connection' => $this->originalConnection]);
             $this->originalConnection = null;
         }
     }

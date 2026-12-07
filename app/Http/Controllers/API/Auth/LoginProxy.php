@@ -155,7 +155,7 @@ class LoginProxy
         // Revoke the refreshToken.
         $this->db
             ->table('oauth_refresh_tokens')
-            ->where('access_token_id', $accessToken->id)
+            ->where('access_token_id', $accessToken->oauth_access_token_id)
             ->update([
                 'revoked' => true
             ])

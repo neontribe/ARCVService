@@ -23,10 +23,9 @@ class ResetDemoEnvironment implements ShouldQueue
         Artisan::call('migrate:refresh', ['--seed' => true, '--force' => true]);
 
         $client = $clients->createPasswordGrantClient(
-            userId: null,
             name: 'Rose Vouchers Password Grant Client',
-            redirect: '',
             provider: 'users',
+            confidential: true,
         );
 
         $envWriter->updateKey('PASSWORD_CLIENT_SECRET', $client->plainSecret);

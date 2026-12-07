@@ -69,7 +69,7 @@ class ResetDemoEnvironmentTest extends TestCase
         $this->mock(ClientRepository::class)
             ->shouldReceive('createPasswordGrantClient')
             ->once()
-            ->with(null, 'Rose Vouchers Password Grant Client', '', 'users')
+            ->with('Rose Vouchers Password Grant Client', 'users', true)
             ->andReturn(tap(Mockery::mock(Client::class), function ($c) {
                 $c->plainSecret = 'test-secret';
             }));
