@@ -30,12 +30,12 @@
                         <tr class="@if(!$week)disabled @endif week-row">
                             <td>{{ $date }}</td>
                             @if ($week)
-                                <td>{{ $week->amount }}</td>
+                                <td>{{ $amounts_by_week[$date] }}</td>
                             @else
                                 <td>0</td>
                             @endif
                             <td>
-                                @if ($week->amount > 0)
+                                @if ($amounts_by_week[$date] > 0)
                                     <i class="fa fa-caret-down rotate" aria-hidden="true"></i>
                                 @endif
                             </td>

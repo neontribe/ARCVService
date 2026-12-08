@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use DateTime;
 use DB;
-use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -13,6 +12,7 @@ use PDO;
 use ZipStream\Exception\OverflowException;
 use ZipStream\ZipStream;
 use App\Wrappers\SecretStreamWrapper;
+use Throwable;
 
 class CreateMasterVoucherLogReport extends Command
 {
@@ -288,10 +288,18 @@ EOD;
             Log::info("using " . $this->disk);
             Log::info("beginning file write, mem:" . memory_get_usage());
 
-            $this->writeMultiPartMVL($rows);
+            try {
+                $this->writeMultiPartMVL($rows);
 
-            // Split up the rows into separate areas.
-            $this->writeAreaFiles($rows);
+                // Split up the rows into separate areas.
+                $this->writeAreaFiles($rows);
+            } catch (Throwable $e) {
+                Log::error('Failed to write MVL output');
+                if (isset($this->zaOutput) && is_resource($this->zaOutput)) {
+                    fclose($this->zaOutput);
+                }
+                return 1;
+            }
 
             if (isset($this->za, $this->zaOutput)) {
                 // End the zip stream with something meaningful.
@@ -348,9 +356,9 @@ EOD;
      */
     public function writeOutput(string $name, string $csv) : bool
     {
-        try {
-            $filename = sprintf("%s.csv", preg_replace('/\s+/', '_', $name));
+        $filename = sprintf("%s.csv", preg_replace('/\s+/', '_', $name));
 
+        try {
             if (isset($this->za)) {
                 // Encryption, if enabled, is handled at the creation of our ZipStream. The stream is directed through
                 // an encrypted wrapper before it writes to the disk.
@@ -361,11 +369,11 @@ EOD;
                 // TODO : Consider redesigning the CLI such that this is not even possible to express.
                 Log::error('Encrypted output is not supported with --no-zip, consider adding --plain if you\'re SURE you want to write this data to the disk unencrypted.');
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             // Could be Storage or LaravelExcelWriterException related
             Log::error($e->getMessage());
-            Log::error(class_basename($this) . ": Failed to write file for '" . $csv->getTitle() . "'");
-            exit(1);
+            Log::error(class_basename($this) . ": Failed to write file for '" . $filename . "'");
+            throw $e;
         }
         return true;
     }
@@ -438,7 +446,7 @@ EOD;
         // go over each row
         foreach ($rows as $index => $row) {
             // do we need to open a new file?
-            if ($nextFile || !isset($fileHandleAll)) {
+            if ($nextFile) {
                 // start a new file and make some headers
                 $fileHandleAll = fopen('php://temp', 'r+');
                 fputcsv($fileHandleAll, $this->headers);

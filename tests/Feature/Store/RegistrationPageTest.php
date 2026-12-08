@@ -59,7 +59,6 @@ class RegistrationPageTest extends StoreTestCase
         $this->spCentreUser->centres()->attach($this->spCentre->id, ['homeCentre' => true]);
     }
 
-
     public function testItShowsAPrimaryCarerInput(): void
     {
         $this->actingAs($this->centreUser, 'store')

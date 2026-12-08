@@ -43,6 +43,8 @@ class VouchersController extends Controller
             $vouchers = Voucher::where('code', $voucher_code)->get();
         } elseif (isset($request['reset'])) {
             $vouchers = Voucher::orderBy('id', 'desc')->paginate(50);
+        } else {
+            $vouchers = Voucher::orderBy('id', 'desc')->paginate(50);
         }
         return view('service.vouchers.index', compact('vouchers'));
     }
