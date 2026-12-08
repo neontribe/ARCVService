@@ -163,12 +163,11 @@ class TraderController extends Controller
         $file = self::createVoucherListFile($trader, $vouchers, $title, $date, Auth::user()->name);
 
         // If all vouchers are requested attempt to get the minimum and maximum dates for the report.
-        if (is_null($date)) {
-            [$min_date, $max_date] = Voucher::getMinMaxVoucherDates($vouchers);
-            event(new VoucherHistoryEmailRequested(Auth::user(), $trader, $file, $min_date, $max_date));
-        } else {
-            event(new VoucherHistoryEmailRequested(Auth::user(), $trader, $file, $date));
-        }
+        [$min_date, $max_date] = is_null($date)
+            ? Voucher::getMinMaxVoucherDates($vouchers)
+            : [$date, null];
+
+        event(new VoucherHistoryEmailRequested(Auth::user(), $trader, $file, $min_date, $max_date));
 
         $response_text = trans('api.messages.email_voucher_history');
 
@@ -198,9 +197,9 @@ class TraderController extends Controller
         ];
         foreach ($vouchers as $voucher) {
             if ($voucher->sponsor->programme === 1) {
-                $programme_amounts['social_prescription'] += 1;
+                ++$programme_amounts['social_prescription'];
             } else {
-                $programme_amounts['standard'] += 1;
+                ++$programme_amounts['standard'];
             }
         }
         return $programme_amounts;
@@ -260,9 +259,7 @@ class TraderController extends Controller
             'user' => $userName,
             'trader' => $trader->name,
             // This is currently a nullable relation.
-            'market' => $trader->market
-                ? $trader->market->name
-                : 'no associated market',
+            'market' => $trader->market->name ?? 'no associated market',
             'vouchers' => [],
         ];
         foreach ($vouchers as $v) {
@@ -270,7 +267,7 @@ class TraderController extends Controller
             // Do we want to do something different if this is a request for payment?
             // If pendedOn and not yet
             if ($v->paymentPendedOn) {
-                $pended_day = $v->paymentPendedOn->updated_at->format('d-m-Y');
+                $pended_day = $v->paymentPendedOn->created_at->format('d-m-Y');
                 // Either all the pended vouchers (null date) or the requested one.
                 if ($date === null || $date === $pended_day) {
                     $data['vouchers'][] = [
