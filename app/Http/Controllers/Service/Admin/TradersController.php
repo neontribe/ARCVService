@@ -263,22 +263,16 @@ class TradersController extends Controller
                     User::with(['tokens'])
                         ->whereIn('id', $affectedUserIds)
                         ->each(function ($user) {
-                            // nicked from the loginProxy
-                            /** @var \Laravel\Passport\AccessToken|null $accessToken */
-                            $accessToken = $user->token();
-                            if ($accessToken) {
+                            foreach ($user->tokens as $accessToken) {
                                 Log::info('removing refresh tokens for user' . $user->id);
-                                // Revoke the refreshToken.
                                 DB::table('oauth_refresh_tokens')
-                                    ->where('access_token_id', $accessToken->oauth_access_token_id)
+                                    ->where('access_token_id', $accessToken->id)
                                     ->update([
                                         'revoked' => true,
                                     ]);
 
                                 Log::info('removing token for user ' . $user->id);
                                 $accessToken->revoke();
-                            } else {
-                                Log::info('no tokens to revoke');
                             }
                         });
                 }

@@ -206,14 +206,11 @@ class AuthFlowTest extends TestCase
         $this->getTraders($tokens['access_token'])->assertUnauthorized();
     }
 
-    /**
-     * Pins the forced-logout bug in KNOWN_ISSUES.md: disabling a trader should revoke its users'
-     * tokens, but TradersController::update() calls token() on users loaded from the database,
-     * which is null, so nothing is revoked. Update this test when the bug is fixed.
-     */
-    public function testDisablingTraderDoesNotRevokeItsUsersTokens(): void
+    public function testDisablingTraderRevokesItsUsersTokens(): void
     {
         $tokens = $this->login();
+        $accessId = DB::table('oauth_access_tokens')->where('user_id', $this->user->id)->value('id');
+        $refreshId = DB::table('oauth_refresh_tokens')->where('access_token_id', $accessId)->value('id');
 
         $this->actingAs(factory(AdminUser::class)->create(), 'admin')
             ->withoutMiddleware(VerifyCsrfToken::class)
@@ -227,10 +224,9 @@ class AuthFlowTest extends TestCase
         $this->forgetGuards();
 
         $this->assertNotNull($this->trader->fresh()->disabled_at);
-        $this->assertEquals(1, DB::table('oauth_access_tokens')->where('revoked', false)->count());
-        $this->assertEquals(1, DB::table('oauth_refresh_tokens')->where('revoked', false)->count());
-
-        // the token still authenticates; the user just has no enabled traders
-        $this->getTraders($tokens['access_token'])->assertOk()->assertJsonCount(0);
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $accessId, 'revoked' => true]);
+        $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $refreshId, 'revoked' => true]);
+        $this->getTraders($tokens['access_token'])->assertUnauthorized();
+        $this->assertRefreshRejected($this->refresh($tokens['refresh_token']));
     }
 }
