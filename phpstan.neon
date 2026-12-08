@@ -9,13 +9,6 @@ parameters:
     # Level 9 is the highest level
     level: 2
 
-    ignoreErrors:
-       - '#^Result of method.*is used.*$#'
-       - '#^Result of static method.*is used.*$#'
-#      - '#PHPDoc tag @property#'
-       - '#Variable \$testing_string might not be defined#'
-       - '#^Method App.*ancestors.*$#'
-       - '#^.*descendantsAndSelf.*$#'
 
     excludePaths:
 #        - ./*/*/FileToBeExcluded.php
