@@ -279,6 +279,112 @@ class TraderControllerTest extends TestCase
     }
 
     /**
+     * Tests an empty history (no confirmed vouchers) still returns 200 and emails an "empty report" message.
+     */
+    public function testEmailVoucherHistoryEmptyHistory(): void
+    {
+        Mail::fake();
+
+        // Trader 2 only has an unconfirmed voucher.
+        $this->user->traders()->sync([2]);
+
+        foreach ([null, Carbon::now()->format('d-m-Y')] as $date) {
+            $this->actingAs($this->user, 'api')
+                ->json('POST', route('api.trader.voucher-history-email', 2), [
+                    'submission_date' => $date,
+                ])
+                ->assertStatus(200);
+        }
+
+        Mail::assertSent(VoucherHistoryEmail::class, 2);
+        Mail::assertSent(VoucherHistoryEmail::class, function ($mail) {
+            return $mail->vouchers->count() === 0
+                && str_contains($mail->render(), 'There are no voucher payment records');
+        });
+    }
+
+    /**
+     * Tests confirmed vouchers lacking a payment_pending state record don't crash the endpoint.
+     */
+    public function testEmailVoucherHistoryVoucherMissingPaymentPendingState(): void
+    {
+        Mail::fake();
+        $this->user->traders()->sync([1]);
+
+        // Voucher 0 remains confirmed but loses its payment_pending record.
+        VoucherState::where('voucher_id', $this->vouchers[0]->id)
+            ->where('to', 'payment_pending')
+            ->delete();
+        $this->assertNull($this->vouchers[0]->fresh()->paymentPendedOn);
+
+        $today = Carbon::now()->format('d-m-Y');
+        foreach ([null, $today] as $date) {
+            $this->actingAs($this->user, 'api')
+                ->json('POST', route('api.trader.voucher-history-email', 1), [
+                    'submission_date' => $date,
+                ])
+                ->assertStatus(200);
+        }
+
+        Mail::assertSent(VoucherHistoryEmail::class, 2);
+        // The dated email only counts vouchers 1 and 2, which still have their records.
+        Mail::assertSent(VoucherHistoryEmail::class, function ($mail) use ($today) {
+            return $mail->date === $today && $mail->vouchers->count() === 2;
+        });
+    }
+
+    /**
+     * Tests the dated CSV and email select the same vouchers, by the payment_pending created_at,
+     * even when a state record's updated_at is on a different day.
+     */
+    public function testEmailVoucherHistoryCsvAndEmailAgreeOnDate(): void
+    {
+        Mail::fake();
+        $this->user->traders()->sync([1]);
+
+        // Voucher 0's payment_pending record was "touched" yesterday; it was still pended today.
+        VoucherState::where('voucher_id', $this->vouchers[0]->id)
+            ->where('to', 'payment_pending')
+            ->update(['updated_at' => Carbon::yesterday()]);
+
+        $today = Carbon::now()->format('d-m-Y');
+        $this->actingAs($this->user, 'api')
+            ->json('POST', route('api.trader.voucher-history-email', 1), [
+                'submission_date' => $today,
+            ])
+            ->assertStatus(200);
+
+        Mail::assertSent(VoucherHistoryEmail::class, function ($mail) {
+            $csv_codes = collect(explode("\n", trim($mail->file)))
+                ->map(fn ($row) => str_getcsv($row)[1])
+                ->sort()
+                ->values();
+            $email_codes = $mail->vouchers->pluck('code')->sort()->values();
+
+            return $email_codes->count() === 3
+                && $csv_codes->all() === $email_codes->all()
+                && $csv_codes->contains($this->vouchers[0]->code);
+        });
+    }
+
+    /**
+     * Tests getMinMaxVoucherDates with empty and incomplete collections.
+     */
+    public function testGetMinMaxVoucherDatesEdgeCases(): void
+    {
+        $this->assertSame([null, null], Voucher::getMinMaxVoucherDates(new \Illuminate\Database\Eloquent\Collection()));
+
+        $trader = Trader::find(1);
+        $today = Carbon::now()->format('d-m-Y');
+        $this->assertSame([$today, null], Voucher::getMinMaxVoucherDates($trader->vouchersConfirmed));
+
+        VoucherState::where('voucher_id', $this->vouchers[0]->id)->where('to', 'payment_pending')->delete();
+        VoucherState::where('voucher_id', $this->vouchers[1]->id)->where('to', 'payment_pending')->delete();
+        VoucherState::where('voucher_id', $this->vouchers[2]->id)->where('to', 'payment_pending')->delete();
+        $this->assertSame([null, null], Voucher::getMinMaxVoucherDates(Trader::find(1)->vouchersConfirmed));
+    }
+
+    /**
      * Tests the voucher history not emailed to user not auth'd for trader.
      */
     public function testEmailVoucherHistoryToNonAuthdUser(): void
