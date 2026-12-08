@@ -1,6 +1,8 @@
 #!/bin/bash
 RELVER=$1
 
+php-version 8.3
+
 export COPYFILE_DISABLE=1
 
 # get the right version of npm using nvm
