@@ -25,7 +25,7 @@ class FamilyController extends Controller
     public function update(StoreUpdateRegistrationFamilyRequest $request, Registration $registration)
     {
         // get Family
-        /** @var  $family Family */
+        /** @var Family $family */
         $family = $registration->family;
 
         // Set leaving date
@@ -56,7 +56,7 @@ class FamilyController extends Controller
     public function rejoin(StoreRejoinRegistrationFamilyRequest $request, Registration $registration): \Illuminate\Http\RedirectResponse
     {
         // get Family
-        /** @var  $family Family */
+        /** @var Family $family */
         $family = $registration->family;
 
         // Set rejoin date

@@ -15,8 +15,9 @@ use Illuminate\Support\Collection;
 /**
  * @property string $name
  * @property Market $market
- * @property User[] $users
- * @property Voucher[] $vouchers
+ * @property \Illuminate\Database\Eloquent\Collection<int, User> $users
+ * @property \Illuminate\Database\Eloquent\Collection<int, Voucher> $vouchers
+ * @property object|null $featureOverride
  */
 class Trader extends Model
 {
@@ -51,7 +52,7 @@ class Trader extends Model
     /**
      * Get the market this trader belongs to.
      *
-     * @return BelongsTo
+     * @return BelongsTo<Market, $this>
      */
     public function market(): BelongsTo
     {
@@ -61,7 +62,7 @@ class Trader extends Model
     /**
      * Get the users this trader employs
      *
-     * @return BelongsToMany
+     * @return BelongsToMany<User, $this>
      */
     public function users(): BelongsToMany
     {
@@ -92,7 +93,7 @@ class Trader extends Model
      * Vouchers that have been submitted for payment on behalf of this trader.
      * They will have currentstate: payment_pending or reimbursed.
      *
-     * @return mixed
+     * @return HasMany<Voucher, $this>
      */
     public function vouchersConfirmed()
     {
@@ -102,7 +103,7 @@ class Trader extends Model
     /**
      * Get the vouchers belonging to this trader.
      *
-     * @return HasMany
+     * @return HasMany<Voucher, $this>
      */
     public function vouchers(): HasMany
     {

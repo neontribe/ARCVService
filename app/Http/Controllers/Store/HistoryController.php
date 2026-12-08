@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Store;
 
+use App\Bundle;
+use App\CentreUser;
 use App\Http\Controllers\Controller;
 use App\Registration;
 use Auth;
@@ -17,9 +19,11 @@ class HistoryController extends Controller
         $datesCollection = collect();
         $all_carers = $registration->family->carers->all();
         $disbursedBundlesQuery = $registration->bundles()->disbursed()->orderBy('disbursed_at', 'desc');
-        /** @var Collection $disbursedBundles */
+        /** @var Collection<int, Bundle> $disbursedBundles */
         $disbursedBundles = $disbursedBundlesQuery->get();
-        $programme = Auth::user()->centre->sponsor->programme;
+        /** @var CentreUser $user */
+        $user = Auth::user();
+        $programme = $user->centre->sponsor->programme;
 
 
         if ($disbursedBundles->count() > 0) {

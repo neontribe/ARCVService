@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\CentreUser;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -19,11 +20,13 @@ class CentreUserAuthenticated
         }
         // a fresh login won't have this key
         if (Session::missing('CentreUserCurrentCentreId')) {
-            $id = $event->user->homeCentre?->id
-                ?? $event->user->centres()->first()?->id;
+            /** @var CentreUser $user */
+            $user = $event->user;
+            $id = $user->homeCentre?->id
+                ?? $user->centres()->first()?->id;
 
-            if (!$event->user->homeCentre?->id) {
-                Log::warning("Centre User {$event->user->id} does not have a home centre");
+            if (!$user->homeCentre?->id) {
+                Log::warning("Centre User {$user->id} does not have a home centre");
             }
 
             Session::put('CentreUserCurrentCentreId', $id);

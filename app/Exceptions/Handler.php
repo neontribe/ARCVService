@@ -54,7 +54,7 @@ class Handler extends ExceptionHandler
      * Check an exception is worth a stacktrace
      *
      * @param Exception $e Exception
-     * @return bool;
+     * @return bool
      */
     protected function shallWeStackTrace(Throwable $e): bool
     {

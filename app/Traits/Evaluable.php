@@ -4,6 +4,7 @@ namespace App\Traits;
 
 use App\Services\VoucherEvaluator\AbstractEvaluator;
 use App\Services\VoucherEvaluator\EvaluatorFactory;
+use App\Services\VoucherEvaluator\Evaluators\VoucherEvaluator;
 use App\Services\VoucherEvaluator\Valuation;
 
 trait Evaluable
@@ -22,7 +23,7 @@ trait Evaluable
 
     /**
      * Magically gets a public evaluator.
-     * @return AbstractEvaluator
+     * @return VoucherEvaluator
      */
     public function getEvaluator()
     {

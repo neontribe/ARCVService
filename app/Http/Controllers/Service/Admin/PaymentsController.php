@@ -44,6 +44,8 @@ class PaymentsController extends Controller
 
     /**
      * Constructs the payment data structure for the payments blade.
+     *
+     * @param Collection<int, StateToken> $tokens
      * @throws JsonException
      */
     public static function makePaymentDataStructure(Collection $tokens): array
