@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Support\LazySecureModel;
+use App\Support\LazySecureValue;
 use App\Traits\Aliasable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,10 @@ use ParagonIE\CipherSweet\BlindIndex;
  * @property string $name
  * @property string $ethnicity
  * @property string $language
+ * @property-read LazySecureValue $emailsecret
+ * @property-write string|null $emailsecret
+ * @property-read LazySecureValue $telnosecret
+ * @property-write string|null $telnosecret
  * @property Family $family
  */
 class Carer extends LazySecureModel implements CipherSweetEncrypted

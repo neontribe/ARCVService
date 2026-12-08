@@ -67,7 +67,7 @@ class User extends Authenticatable implements OAuthenticatable
     /**
      * Get the user's traders.
      *
-     * @return BelongsToMany
+     * @return BelongsToMany<Trader, $this>
      */
     public function traders()
     {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Events\VoucherHistoryEmailRequested;
 use App\Http\Controllers\Controller;
 use App\Trader;
+use App\User;
 use App\Voucher;
 use App\VoucherState;
 use ArrayAccess;
@@ -31,7 +32,9 @@ class TraderController extends Controller
         }
 
         // get the enabled traders and some deep relations
-        $enabledTraders = Auth::user()
+        /** @var User $user */
+        $user = Auth::user();
+        $enabledTraders = $user
             ->traders()
             ->with(['market.sponsor'])
             ->whereNull('disabled_at')
@@ -156,18 +159,20 @@ class TraderController extends Controller
      */
     public function emailVoucherHistory(Request $request, Trader $trader): JsonResponse
     {
+        /** @var User $user */
+        $user = Auth::user();
         $vouchers = $trader->vouchersConfirmed;
         $title = 'A report containing voucher history.';
         // Request date string as dd-mm-yyyy
         $date = $request->submission_date ?: null;
-        $file = self::createVoucherListFile($trader, $vouchers, $title, $date, Auth::user()->name);
+        $file = self::createVoucherListFile($trader, $vouchers, $title, $date, $user->name);
 
         // If all vouchers are requested attempt to get the minimum and maximum dates for the report.
         [$min_date, $max_date] = is_null($date)
             ? Voucher::getMinMaxVoucherDates($vouchers)
             : [$date, null];
 
-        event(new VoucherHistoryEmailRequested(Auth::user(), $trader, $file, $min_date, $max_date));
+        event(new VoucherHistoryEmailRequested($user, $trader, $file, $min_date, $max_date));
 
         $response_text = trans('api.messages.email_voucher_history');
 

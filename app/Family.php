@@ -4,6 +4,7 @@ namespace App;
 
 use App\Services\VoucherEvaluator\AbstractEvaluator;
 use App\Services\VoucherEvaluator\EvaluatorFactory;
+use App\Services\VoucherEvaluator\Evaluators\VoucherEvaluator;
 use App\Services\VoucherEvaluator\IEvaluee;
 use App\Traits\Aliasable;
 use App\Traits\Evaluable;
@@ -19,9 +20,9 @@ use Log;
 
 /**
  * @mixin Eloquent
- * @property string $leaving_on
+ * @property Carbon|null $leaving_on
  * @property string $leaving_leaving_reason
- * @property string $rejoin_on
+ * @property Carbon|null $rejoin_on
  * @property string $leave_amount
  * @property int $centre_sequence
  * @property Collection|Carer[] $carers
@@ -30,6 +31,7 @@ use Log;
  * @property Collection|Registration[] $registrations
  * @property Centre $initialCentre
  * @property string $rvid
+ * @property-read string|null $pri_carer
  *
  */
 class Family extends Model implements IEvaluee
@@ -113,7 +115,7 @@ class Family extends Model implements IEvaluee
     /**
      * Gets the evaluator from up the chain.
      *
-     * @return AbstractEvaluator
+     * @return VoucherEvaluator
      */
     public function getEvaluator(): AbstractEvaluator
     {
@@ -188,7 +190,7 @@ class Family extends Model implements IEvaluee
      * Get the Family's designated Carers
      * There should always be ONE of these!
      *
-     * @return HasMany
+     * @return HasMany<Carer, $this>
      */
     public function carers(): HasMany
     {
@@ -197,7 +199,7 @@ class Family extends Model implements IEvaluee
 
     /**
      * Get the Family's Children
-     * @return HasMany
+     * @return HasMany<Child, $this>
      */
     public function children(): HasMany
     {
@@ -207,7 +209,7 @@ class Family extends Model implements IEvaluee
     /**
      * Get Notes about this Family
      *
-     * @return HasMany
+     * @return HasMany<Note, $this>
      */
     public function notes(): HasMany
     {
@@ -217,7 +219,7 @@ class Family extends Model implements IEvaluee
     /**
      * Get the Registrations with Centres for this Family
      *
-     * @return HasMany
+     * @return HasMany<Registration, $this>
      */
     public function registrations(): HasMany
     {
@@ -226,7 +228,7 @@ class Family extends Model implements IEvaluee
 
     /**
      * Get the Family's intial registered Centre.
-     * @return BelongsTo
+     * @return BelongsTo<Centre, $this>
      */
     public function initialCentre(): BelongsTo
     {

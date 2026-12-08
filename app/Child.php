@@ -4,6 +4,7 @@ namespace App;
 
 use App\Services\VoucherEvaluator\AbstractEvaluator;
 use App\Services\VoucherEvaluator\EvaluatorFactory;
+use App\Services\VoucherEvaluator\Evaluators\VoucherEvaluator;
 use App\Services\VoucherEvaluator\IEvaluee;
 use App\Traits\Aliasable;
 use App\Traits\Evaluable;
@@ -59,7 +60,7 @@ class Child extends Model implements IEvaluee
     /**
      * Get's the family's preferred evaluator
      *
-     * @return AbstractEvaluator
+     * @return VoucherEvaluator
      */
     public function getEvaluator(): AbstractEvaluator
     {

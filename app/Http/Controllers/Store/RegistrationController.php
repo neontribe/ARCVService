@@ -12,7 +12,6 @@ use App\Http\Requests\StoreUpdateRegistrationRequest;
 use App\Registration;
 use App\Services\VoucherEvaluator\EvaluatorFactory;
 use App\Services\VoucherEvaluator\Valuation;
-use App\User;
 use Carbon\Carbon;
 use HighSolutions\LaravelSearchy\Facades\Searchy;
 use Illuminate\Contracts\View\Factory;
@@ -36,7 +35,7 @@ class RegistrationController extends Controller
 {
     public function index(Request $request): Factory|View|RedirectResponse
     {
-        /** @var User $user */
+        /** @var CentreUser $user */
         $user = Auth::user();
 
         $familyName = $request->string('family_name');
@@ -87,6 +86,8 @@ class RegistrationController extends Controller
     /**
      * Exact-match strategy: everything resolved in SQL.
      * Returns a paginator ready for the view.
+     *
+     * @param Builder<Registration> $query
      */
     private function fetchExact(
         Builder $query,
@@ -109,6 +110,8 @@ class RegistrationController extends Controller
      * Fuzzy strategy (MySQL-only): Searchy ranks IDs by relevance;
      * ordering is preserved via PHP-side pagination.
      * Returns a paginator ready for the view.
+     *
+     * @param Builder<Registration> $query
      */
     private function fetchFuzzy(
         Request $request,
@@ -173,7 +176,7 @@ class RegistrationController extends Controller
      */
     public function create(): View|Factory|Application
     {
-        /** @var User $user */
+        /** @var CentreUser $user */
         $user = Auth::user();
 
         // Check if we verify, based on the currently logged in user's context

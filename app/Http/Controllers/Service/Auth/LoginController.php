@@ -43,7 +43,7 @@ class LoginController extends Controller
     /**
      * Show the login form.
      *
-     * @return view
+     * @return \Illuminate\Contracts\View\View
      */
     public function showLoginForm()
     {

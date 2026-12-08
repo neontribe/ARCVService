@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * @property string $uuid
  * @property int|null $user_id
  * @property int|null $admin_user_id
- * @property VoucherState $voucherStates
+ * @property \Illuminate\Database\Eloquent\Collection<int, VoucherState> $voucherStates
  * @property User $user
  * @property AdminUser $adminUser
  */
@@ -110,6 +110,8 @@ class StateToken extends Model
 
     /**
      * The voucher states that share this StateToken.
+     *
+     * @return HasMany<VoucherState, $this>
      */
     public function voucherStates(): HasMany
     {
@@ -118,6 +120,8 @@ class StateToken extends Model
 
     /**
      * The user that created this StateToken.
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -126,6 +130,8 @@ class StateToken extends Model
 
     /**
      * The admin user associated with this StateToken.
+     *
+     * @return BelongsTo<AdminUser, $this>
      */
     public function adminUser(): BelongsTo
     {
