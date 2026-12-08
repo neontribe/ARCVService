@@ -50,6 +50,16 @@ class LoginController extends Controller
         return view('store.auth.login');
     }
 
+    /**
+     * Get the guard to be used during authentication and logout.
+     *
+     * @return \Illuminate\Contracts\Auth\StatefulGuard
+     */
+    protected function guard()
+    {
+        return Auth::guard('store');
+    }
+
     public function login(Request $request)
     {
         // Validate the form data
@@ -57,23 +67,27 @@ class LoginController extends Controller
             'email' => 'required|email',
             'password' => 'required|min:6',
         ]);
-        // Attempt to log the user in
-        if (Auth::guard('store')->attempt(
-            ['email' => $request->email, 'password' => $request->password],
-            $request->remember
-        )) {
-            // if successful, then redirect to their intended location
-            return redirect()->intended(route('store.dashboard'));
-        }
-
         // Throttle uses AuthenticatesUser trait's ThrottleLogins.
         // Default 5 attempts per minute per email+IP.
+        // Checked before the password, so a locked-out client is refused.
         if ($this->hasTooManyLoginAttempts($request)) {
             $this->fireLockoutEvent($request);
             return $this->sendLockoutResponse($request);
         }
+
+        // Attempt to log the user in
+        if ($this->guard()->attempt(
+            ['email' => $request->email, 'password' => $request->password],
+            $request->boolean('remember')
+        )) {
+            $request->session()->regenerate();
+            $this->clearLoginAttempts($request);
+            // if successful, then redirect to their intended location
+            return redirect()->intended(route('store.dashboard'));
+        }
+
         // Login has Failed - increment attempts.
-        $this->IncrementLoginAttempts($request);
+        $this->incrementLoginAttempts($request);
         Log::info(
             'Attempt to login with wrong credentials by '
             . $request->email . ' on '
