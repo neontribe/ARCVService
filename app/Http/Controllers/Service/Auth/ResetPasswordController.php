@@ -3,8 +3,14 @@
 namespace App\Http\Controllers\Service\Auth;
 
 use App\Http\Controllers\Controller;
+use Auth;
+use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Contracts\Auth\CanResetPassword;
+use Illuminate\Contracts\Auth\PasswordBroker;
+use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Auth\ResetsPasswords;
+use Illuminate\Support\Str;
 use Password;
 
 class ResetPasswordController extends Controller
@@ -27,7 +33,7 @@ class ResetPasswordController extends Controller
      *
      * @var string
      */
-    protected $redirectTo = '/';
+    protected string $redirectTo = '/login';
 
     /**
      * Create a new controller instance.
@@ -42,12 +48,22 @@ class ResetPasswordController extends Controller
     /**
      * Get the broker to be used during password reset.
      *
-     * @return \Illuminate\Contracts\Auth\PasswordBroker
+     * @return PasswordBroker
      */
     public function broker()
     {
-        // required to point the service at the correct correct user/password table
+        // required to point the service at the correct user/password table
         return Password::broker('admins');
+    }
+
+    /**
+     * Get the guard to be used during password reset.
+     *
+     * @return StatefulGuard
+     */
+    protected function guard(): StatefulGuard
+    {
+        return Auth::guard('admin');
     }
 
     // Our reset form has moved location
@@ -56,5 +72,25 @@ class ResetPasswordController extends Controller
         return view('service.auth.passwords.reset')->with(
             ['token' => $token, 'email' => $request->email]
         );
+    }
+
+    /**
+     * Reset the given user's password BUT unlike the base method, DON'T log them in
+     *
+     * @param  CanResetPassword  $user
+     * @param  string  $password
+     * @return void
+     */
+    protected function resetPassword($user, $password)
+    {
+        $this->setUserPassword($user, $password);
+
+        $user->setRememberToken(Str::random(60));
+
+        $user->save();
+
+        event(new PasswordReset($user));
+
+        // Like the Store, send them to the login page with a status message.
     }
 }
