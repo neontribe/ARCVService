@@ -7,6 +7,8 @@ use App\Delivery;
 use Carbon\Carbon;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\DataProvider;
 use App\Voucher;
 use App\Trader;
 use App\User;
@@ -158,30 +160,118 @@ class ApiRoutesTest extends TestCase
             ->assertJsonStructure([0 => ['code', 'updated_at']])
         ;
     }
-    public function testVouchersRouteHasEtags(): void
+
+    /** ETAGS ---------------------------------------------------------
+     * The middleware's rules are unit tested in Tests\Unit\Middleware\ConditionalGetTest.
+     * These check it is wired to the right routes and works on real data.
+     */
+    public static function etagRouteProvider(): array
+    {
+        return [
+            'vouchers' => ['api.trader.vouchers'],
+            'voucher history' => ['api.trader.voucher-history'],
+        ];
+    }
+
+    #[DataProvider('etagRouteProvider')]
+    public function testEtagMiddlewareIsAttachedToRoute(string $routeName): void
+    {
+        $middleware = Route::getRoutes()->getByName($routeName)->gatherMiddleware();
+        $this->assertContains('etag', $middleware);
+    }
+
+    public function testEtagMiddlewareIsNotAttachedToEmailVoucherHistoryRoute(): void
+    {
+        // A 304 after the email has been sent would misreport the outcome.
+        $middleware = Route::getRoutes()->getByName('api.trader.voucher-history-email')->gatherMiddleware();
+        $this->assertNotContains('etag', $middleware);
+    }
+
+    #[DataProvider('etagRouteProvider')]
+    public function testRouteHasEtags(string $routeName): void
     {
         $trader = factory(Trader::class)->create();
         $this->user->traders()->sync([$trader->id]);
-        $this->actingAs($this->user, 'api')
-            ->json('GET', route('api.trader.vouchers', $trader))
-            ->assertHeader('etag')
-        ;
+
+        $response = $this->actingAs($this->user, 'api')
+            ->json('GET', route($routeName, $trader));
+
+        $response->assertStatus(200)
+            ->assertHeader('etag', '"' . md5($response->getContent()) . '"');
     }
 
-    public function testVouchersRoute304sWithKnownEtag(): void
+    #[DataProvider('etagRouteProvider')]
+    public function testRoute304sWithKnownEtag(string $routeName): void
     {
         $trader = factory(Trader::class)->create();
         $this->user->traders()->sync([$trader->id]);
 
         // grab an etag route
         $etag = $this->actingAs($this->user, 'api')
-            ->json('GET', route('api.trader.vouchers', $trader))
+            ->json('GET', route($routeName, $trader))
             ->headers->get('etag');
 
         // regrab it with the etag in If-None-Match
+        $response = $this->actingAs($this->user, 'api')
+            ->json('GET', route($routeName, $trader), [], ['If-None-Match' => $etag]);
+
+        $response->assertStatus(304)
+            ->assertHeader('etag', $etag);
+        $this->assertEmpty($response->getContent());
+    }
+
+    #[DataProvider('etagRouteProvider')]
+    public function testRouteEtagChangesWhenDataChanges(string $routeName): void
+    {
+        $trader = factory(Trader::class)->create();
+        $this->user->traders()->sync([$trader->id]);
+
+        $oldEtag = $this->actingAs($this->user, 'api')
+            ->json('GET', route($routeName, $trader))
+            ->headers->get('etag');
+
+        // Give the trader a voucher that has been submitted for payment,
+        // which shows up on both the vouchers and voucher history routes.
+        $voucher = $this->vouchers[0];
+        $voucher->trader_id = $trader->id;
+        $voucher->applyTransition('collect');
+        $voucher->applyTransition('confirm');
+
+        $response = $this->actingAs($this->user, 'api')
+            ->json('GET', route($routeName, $trader), [], ['If-None-Match' => $oldEtag]);
+
+        $response->assertStatus(200)
+            ->assertSee($voucher->code);
+        $this->assertNotEquals($oldEtag, $response->headers->get('etag'));
+    }
+
+    #[DataProvider('etagRouteProvider')]
+    public function testRouteHasNoEtagsWhenDisabled(string $routeName): void
+    {
+        $trader = factory(Trader::class)->create();
+        $this->user->traders()->sync([$trader->id]);
+
+        $etag = $this->actingAs($this->user, 'api')
+            ->json('GET', route($routeName, $trader))
+            ->headers->get('etag');
+
+        config(['etag.enabled' => false]);
+
         $this->actingAs($this->user, 'api')
-            ->json('GET', route('api.trader.vouchers', $trader), [], ['If-None-Match' => $etag])
-            ->assertStatus(304);
+            ->json('GET', route($routeName, $trader), [], ['If-None-Match' => $etag])
+            ->assertStatus(200)
+            ->assertHeaderMissing('etag');
+    }
+
+    #[DataProvider('etagRouteProvider')]
+    public function testForbiddenRouteHasNoEtags(string $routeName): void
+    {
+        $trader = factory(Trader::class)->create();
+        // Don't sync this trader to our user.
+        $this->actingAs($this->user, 'api')
+            ->json('GET', route($routeName, $trader))
+            ->assertStatus(403)
+            ->assertHeaderMissing('etag');
     }
 
     public function testUnauthenticatedDontShowTraderVouchersRoute(): void
@@ -449,32 +539,6 @@ class ApiRoutesTest extends TestCase
             ->json('GET', route('api.trader.voucher-history', $trader))
             ->assertStatus(200)
         ;
-    }
-
-    public function testVoucherHistoryHasEtags(): void
-    {
-        $trader = factory(Trader::class)->create();
-        $this->user->traders()->sync([$trader->id]);
-        $this->actingAs($this->user, 'api')
-            ->json('GET', route('api.trader.voucher-history', $trader))
-            ->assertHeader('etag')
-        ;
-    }
-
-    public function testVoucherHistory304sWithKnownEtag(): void
-    {
-        $trader = factory(Trader::class)->create();
-        $this->user->traders()->sync([$trader->id]);
-
-        // grab an etag route
-        $etag = $this->actingAs($this->user, 'api')
-            ->json('GET', route('api.trader.voucher-history', $trader))
-            ->headers->get('etag');
-
-        // regrab it with the etag in If-None-Match
-        $this->actingAs($this->user, 'api')
-            ->json('GET', route('api.trader.voucher-history', $trader), [], ['If-None-Match' => $etag])
-            ->assertStatus(304);
     }
 
     public function testUserCannotSeeAnotherTradersVoucherHistory(): void

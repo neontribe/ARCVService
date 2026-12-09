@@ -9,10 +9,6 @@
     {
       "type": "git",
       "url": "https://github.com/neontribe/laravel-specification.git"
-    },
-    {
-      "type": "git",
-      "url": "https://github.com/neontribe/etagconditionals.git"
     }
   ],
   "require": {
@@ -42,8 +38,7 @@
     "symfony/http-client": "v7.4.24",
     "symfony/lock": "v7.4.20",
     "symfony/mailchimp-mailer": "v7.4.19",
-    "usmanhalalit/laracsv": "2.1.0",
-    "werk365/etagconditionals": "dev-master"
+    "usmanhalalit/laracsv": "2.1.0"
   },
   "require-dev": {
     "barryvdh/laravel-ide-helper": "v3.7.0",
