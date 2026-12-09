@@ -21,8 +21,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Passport 12 doesn't enable this by default
+        // Passport 12+ doesn't enable this by default
         Passport::enablePasswordGrant();
+
+        // Passport 13 defaults to UUID client IDs; keep our integer IDs (PASSWORD_CLIENT)
+        Passport::$clientUuids = false;
 
         // Fix for MySQL < v5.7.7 and MariaDB environs.
         // Recommended at https://laravel-news.com/laravel-5-4-key-too-long-error/
