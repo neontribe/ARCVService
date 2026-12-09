@@ -223,6 +223,9 @@ class MoveFamilyRegistrationCentre extends Command
         }
     }
 
+    /**
+     * @param \Illuminate\Database\Eloquent\Collection<int, Registration> $registrations
+     */
     private function moveRegistrations(Collection $registrations, $centre): void
     {
         $expected = $registrations->count();

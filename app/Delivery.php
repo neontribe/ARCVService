@@ -36,7 +36,7 @@ class Delivery extends Model
     ];
 
     /**
-     * @return HasMany
+     * @return HasMany<Voucher, $this>
      */
     public function vouchers(): HasMany
     {
@@ -44,7 +44,7 @@ class Delivery extends Model
     }
 
     /**
-     * @return BelongsTo
+     * @return BelongsTo<Centre, $this>
      */
     public function centre(): BelongsTo
     {
@@ -54,7 +54,7 @@ class Delivery extends Model
     /**
      * Call a macro [see AppServiceProvider::boot()] to add an order by centre name
      *
-     * @param Builder $query
+     * @param Builder<Delivery> $query
      * @param string $direction
      */
     public function scopeOrderByCentre(Builder $query, string $direction = 'asc'): void
@@ -69,7 +69,7 @@ class Delivery extends Model
     /**
      * Scope order by range string (lazy)
      *
-     * @param Builder $query
+     * @param Builder<Delivery> $query
      * @param string $direction
      */
     public function scopeOrderByRange(Builder $query, string $direction = 'asc'): void
@@ -80,7 +80,7 @@ class Delivery extends Model
     /**
      * Scope order by dispatch date
      *
-     * @param Builder $query
+     * @param Builder<Delivery> $query
      * @param string $direction
      */
     public function scopeOrderByDispatchDate(Builder $query, string $direction = 'asc'): void
@@ -91,7 +91,7 @@ class Delivery extends Model
     /**
      * Strategy to sort columns
      *
-     * @param Builder $query
+     * @param Builder<Delivery> $query
      * @param array $sort
      */
     public function scopeOrderByField(Builder $query, array $sort): void

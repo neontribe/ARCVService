@@ -40,7 +40,7 @@ trait Statable
     /**
      * gets the prior state associated with the Stateable model.
      *
-     * @return self::HISTORY_MODEL
+     * @return new<self::HISTORY_MODEL>|null
      */
     public function getPriorState()
     {
@@ -76,6 +76,8 @@ trait Statable
 
     /**
      * Gets a collection of Models representing the history.
+     *
+     * @return HasMany<new<self::HISTORY_MODEL>, $this>
      */
     public function history(): HasMany
     {

@@ -4,6 +4,7 @@ namespace App;
 
 use App\Services\VoucherEvaluator\AbstractEvaluator;
 use App\Services\VoucherEvaluator\EvaluatorFactory;
+use App\Services\VoucherEvaluator\Evaluators\VoucherEvaluator;
 use App\Services\VoucherEvaluator\IEvaluee;
 use App\Traits\Evaluable;
 use Carbon\Carbon;
@@ -20,15 +21,15 @@ use App\Family;
  * @mixin Eloquent
  * @property string $eligibility_hsbs
  * @property string $eligibility_nrpf
- * @property string $consented_on
- * @property string $eligible_from
- * @property string $created_at
- * @property string $updated_at
+ * @property Carbon|null $consented_on
+ * @property Carbon|null $eligible_from
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  * @property bool $isActive
  * @property Family $family
  * @property Centre $centre
  * @property Bundle $currentBundle
- * @property Bundle[] $bundles
+ * @property \Illuminate\Database\Eloquent\Collection<int, Bundle> $bundles
  */
 class Registration extends Model implements IEvaluee
 {
@@ -69,7 +70,7 @@ class Registration extends Model implements IEvaluee
 
     /**
      * Magically gets a public evaluator.
-     * @return AbstractEvaluator
+     * @return VoucherEvaluator
      */
     public function getEvaluator(): AbstractEvaluator
     {
@@ -112,6 +113,8 @@ class Registration extends Model implements IEvaluee
 
     /**
      * Get the Registration's Family
+     *
+     * @return BelongsTo<Family, $this>
      */
     public function family(): BelongsTo
     {
@@ -120,6 +123,8 @@ class Registration extends Model implements IEvaluee
 
     /**
      * Get the Registration's Centre
+     *
+     * @return BelongsTo<Centre, $this>
      */
     public function centre(): BelongsTo
     {
@@ -152,7 +157,7 @@ class Registration extends Model implements IEvaluee
     /**
      * Get the Registrations's Bundles
      *
-     * @return HasMany
+     * @return HasMany<Bundle, $this>
      */
     public function bundles(): HasMany
     {
@@ -161,6 +166,8 @@ class Registration extends Model implements IEvaluee
 
     /**
      * Fetches the Registrations full Family and dependent models.
+     *
+     * @param Builder<Registration> $query
      */
     public function scopeWithFullFamily(Builder $query): Builder
     {
@@ -176,6 +183,8 @@ class Registration extends Model implements IEvaluee
 
     /**
      * Fetches only Registrations with an Active Family
+     *
+     * @param Builder<Registration> $query
      */
     public function scopeWhereActiveFamily(Builder $query): Builder
     {
@@ -184,6 +193,9 @@ class Registration extends Model implements IEvaluee
         });
     }
 
+    /**
+     * @return HasOne<Bundle, $this>
+     */
     public function lastBundle(): HasOne
     {
         return $this->hasOne(Bundle::class)
