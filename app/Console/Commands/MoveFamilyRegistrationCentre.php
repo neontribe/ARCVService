@@ -6,6 +6,7 @@ use App\Centre;
 use App\Family;
 use App\Registration;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -180,7 +181,7 @@ class MoveFamilyRegistrationCentre extends Command
 
                 $registrations = Registration::where('family_id', $family->id)->with('centre')->get();
                 $centreNames = $registrations->pluck('centre.name')->all();
-                $centreNames = implode(", ", array_unique(array_sort($centreNames)));
+                $centreNames = implode(", ", array_unique(Arr::sort($centreNames)));
 
                 $this->info("Family: $family->id ($family->rvid)");
                 $this->info("Primary Carer: $family->pri_carer");

@@ -17,7 +17,7 @@
                 <li>
                     Has
                     <strong>{{ count($family->children) }}</strong>
-                    {{ str_plural('child', count($family->children)) }}
+                    {{ \Illuminate\Support\Str::plural('child', count($family->children)) }}
                     registered
                     @if ($family->isPregnant())
                         including one pregnancy
@@ -31,7 +31,7 @@
                             <li>
                                 If {{ strtolower(class_basename($creditable::SUBJECT)) }}
                                 {{ $creditable->reason }} :
-                                {{ $creditable->value }} {{ str_plural('voucher', $creditable->value) }}
+                                {{ $creditable->value }} {{ \Illuminate\Support\Str::plural('voucher', $creditable->value) }}
                             </li>
                         @endforeach
                     </ul>
@@ -43,7 +43,7 @@
                                     If {{ strtolower(class_basename($disqualifier::SUBJECT)) }}
                                     {{ $disqualifier->reason }}
                                     {{ $disqualifier->value }}
-                                    {{ str_plural('voucher', $disqualifier->value) }}
+                                    {{ \Illuminate\Support\Str::plural('voucher', $disqualifier->value) }}
                                 </li>
                             @endforeach
                         </ul>
