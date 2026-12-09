@@ -6,7 +6,10 @@ use App\AdminUser;
 use App\Sponsor;
 use App\Market;
 use App\Trader;
+use App\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\StoreTestCase;
 
 class EditTradersPageTest extends StoreTestCase
@@ -15,6 +18,8 @@ class EditTradersPageTest extends StoreTestCase
 
     /** @var AdminUser $adminUser */
     private $adminUser;
+
+    private Trader $trader;
 
     /** @var string $createRoute */
     private $createRoute;
@@ -37,13 +42,13 @@ class EditTradersPageTest extends StoreTestCase
             'payment_message' => 'Thanks, we got that market'
         ]);
         // trader without users
-        $trader = factory(Trader::class)->create([
+        $this->trader = factory(Trader::class)->create([
             'market_id' => $market->id,
             'name' => 'Test Trader',
         ]);
 
-        $this->createRoute = route('admin.traders.edit', ['id' => $trader->id]);
-        $this->storeRoute = route('admin.traders.update', ['id' => $trader->id]);
+        $this->createRoute = route('admin.traders.edit', ['id' => $this->trader->id]);
+        $this->storeRoute = route('admin.traders.update', ['id' => $this->trader->id]);
 
         // template for trader updates
         $this->postData = [
@@ -142,5 +147,51 @@ class EditTradersPageTest extends StoreTestCase
             ->seePageIs($this->createRoute)
             ->seeElement('label[role="alert"][for="disabled"]')
         ;
+    }
+
+    public function testDisablingTraderRevokesItsUsersAccessAndRefreshTokens(): void
+    {
+        $user = factory(User::class)->create();
+        $this->trader->users()->attach($user->id);
+
+        $accessTokenId = Str::uuid()->toString();
+        $refreshTokenId = Str::uuid()->toString();
+        $now = now();
+
+        DB::table('oauth_access_tokens')->insert([
+            'id' => $accessTokenId,
+            'user_id' => $user->id,
+            'client_id' => 1,
+            'name' => 'test token',
+            'scopes' => '[]',
+            'revoked' => false,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('oauth_refresh_tokens')->insert([
+            'id' => $refreshTokenId,
+            'access_token_id' => $accessTokenId,
+            'revoked' => false,
+            'expires_at' => $now->copy()->addYear(),
+        ]);
+
+        $this->actingAs($this->adminUser, 'admin')
+            ->visit($this->createRoute)
+            ->assertResponseOk();
+
+        $this->post($this->storeRoute, array_merge(
+            $this->postData,
+            [
+                'disabled' => true,
+                '_token' => session('_token'),
+            ]
+        ));
+
+        $this->assertTrue((bool) DB::table('oauth_access_tokens')
+            ->where('id', $accessTokenId)
+            ->value('revoked'));
+        $this->assertTrue((bool) DB::table('oauth_refresh_tokens')
+            ->where('id', $refreshTokenId)
+            ->value('revoked'));
     }
 }
