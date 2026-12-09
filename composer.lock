@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c3cafe785c3878fd38588b0c92fe96ea",
+    "content-hash": "7dd6c96b1f24c22bf59e5f2ca7fd60da",
     "packages": [
         {
             "name": "barryvdh/laravel-debugbar",
@@ -11562,7 +11562,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-06T06:15:36+00:00"
+            "time": "2026-10-06T06:15:36+00:00",
+            "published-time": "2026-10-06T06:15:47+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -14619,7 +14620,7 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.2",
+        "php": "^8.3",
         "ext-json": "*",
         "ext-pdo": "*",
         "ext-simplexml": "*",
@@ -14628,7 +14629,7 @@
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.2"
+        "php": "8.3.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
