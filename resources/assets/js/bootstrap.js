@@ -4,8 +4,6 @@
  * code may be modified to fit the specific needs of your application.
  */
 
-try {
-    window.$ = window.jQuery = require('jquery');
-    require('jquery-ui/ui/widgets/datepicker.js');
-    require('bootstrap-sass');
-} catch (e) {}
+import './jquery-global.js';
+import 'jquery-ui/ui/widgets/datepicker.js';
+import 'bootstrap-sass';
