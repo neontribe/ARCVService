@@ -3,10 +3,11 @@
 ## Service
 
 - Service styling is in `resources/assets/sass/app.scss`
-- When amending the styles in development, switching to a new branch or pulling code, run `npm run watch` to watch for changes
-- Service is compiled from Sass with `npm run build`
+- `npm run watch` watches the Vite JavaScript, Service Sass, and datepicker Sass builds
+- `npm run build` compiles the assets for deployment
+- Vite writes Service CSS to `public/css/app.css` and datepicker CSS to `public/store/css/datepicker.css`; see `docs/JS_UPGRADE.md` for the JavaScript build and dependency notes
 
 ## Store
 
 - Store styling is in `public/store/css/main.css`
-- Run `npm run dev` to make sure packages Store shares with Service have been included.
+- Store styling is static; run `npm run dev` when a non-minified Service build is needed during development.
