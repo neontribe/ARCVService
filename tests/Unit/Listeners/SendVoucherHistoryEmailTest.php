@@ -80,7 +80,7 @@ class SendVoucherHistoryEmailTest extends TestCase
 
         Auth::login($user);
 
-        $file = TraderController::createVoucherListFile($trader, $vouchers, $title, Auth::user()->name);
+        $file = TraderController::createVoucherListFile($trader, $vouchers, $title, null, Auth::user()->name);
 
         [$min_date, $max_date] = Voucher::getMinMaxVoucherDates($vouchers);
         $event = new VoucherHistoryEmailRequested($user, $trader, $file, $min_date, $max_date);
@@ -93,6 +93,7 @@ class SendVoucherHistoryEmailTest extends TestCase
             'vouchers' => $vouchers,
             'trader' => $trader,
             'date' => Carbon::now(), // The view needs a date, but it doesn't seem to matter what it is for our purposes
+            'file' => $file,
         ];
 
         Mail::assertSent(VoucherHistoryEmail::class, 1);
