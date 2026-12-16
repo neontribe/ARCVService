@@ -47,10 +47,8 @@ app/local
 /public/storage
 /storage
 
-# Homestead
+# Local virtual machine configuration
 /.vagrant
-Homestead.json
-Homestead.yaml
 
 # Configs
 .env

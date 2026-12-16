@@ -8,7 +8,7 @@ ARCV Service is the service portal and API for the ARCV Market trader app.
 Set up your local environment:
 
 switch to 
-- php version 8.2
+- php version 8.3
 - node lts/jod
   - there's an `.nvmrc` if you use nvm
 
@@ -55,8 +55,8 @@ Now you should be able to view
 ## Manual Installation of a Development instance
 
 1. Clone the repo
-2. Create a database and user (homestead, sqlite or mysql)
-3. If not using [Homestead](https://laravel.com/docs/11.x/homestead) or Valet - you will need to configure permissions on `storage` and `bootstrap/cache`. See [Laravel 12.x Installation](https://laravel.com/docs/12.x) for more info.
+2. Create a database and user (SQLite or MySQL)
+3. Configure permissions on `storage` and `bootstrap/cache`. See [Laravel 13.x Installation](https://laravel.com/docs/13.x) for more info.
 4. Copy `.env.example` to `.env` and edit to local settings
 5. `composer install`
 6. `php artisan key:generate`
@@ -73,7 +73,6 @@ We suggest that you use the TLD `.test` as others, like `.app` may now be in the
 ## More detailed information and resources
 
 ### Development Wrinkles
-* [Homestead](HOMESTEAD.md) optionally use the laravel vagrant vm manager for dev
 * [Database schema](DATABASE_SCHEMA.md) (diagram)
 * [Setting up reporting](REPORTING.md) and scheduled tasks
 * [Voucher state transitions](VOUCHER_STATE_TRANSITIONS.md) (diagram)

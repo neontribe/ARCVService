@@ -29,7 +29,7 @@ Time budget: about 10 minutes.
 
 ## 0. Before you start
 
-* A local install with its database up (Docker via `./script/server`, Homestead, Valet, …).
+* A local install with its database up (for example, Docker via `./script/server`).
 * This branch checked out: `git branch --show-current` should say
   `1.20.1/hotfix-22216-evaluation-general-calculations` (or wherever this fix has landed).
 * Know your Store URL (e.g. `http://arcv-store.test:8080`).
