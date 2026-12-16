@@ -28,8 +28,6 @@ _ide_helper.php
 # Build
 /public/build
 /public/css
-/public/fonts
-/public/hot
 /public/images/
 /public/js
 /public/store/css/datepicker.css

@@ -169,7 +169,7 @@ class TradersController extends Controller
 
             // process the data into an array
             $history = TraderController::historyGroupByDate($histories);
-            
+
         }
 
         $history = (new LengthAwarePaginator(
@@ -257,7 +257,6 @@ class TradersController extends Controller
                         ->each(function ($user) {
                             foreach ($user->tokens as $accessToken) {
                                 Log::info('removing refresh tokens for user' . $user->id);
-                                // Revoke the refreshToken.
                                 DB::table('oauth_refresh_tokens')
                                     ->where('access_token_id', $accessToken->id)
                                     ->update([
