@@ -13,7 +13,7 @@ Sass sources are `resources/assets/sass/app.scss` and `datepicker.scss`. Their c
 - `npm run dev` creates unminified assets with source maps
 - `npm run watch` rebuilds both targets when their sources change.
 
-Generated assets are placed below `public/build/assets`; Vite does not empty `public/`, which also contains static application files. The build script removes only generated Vite output and known stale Mix artifacts before building. JavaScript and stylesheet URLs keep their existing paths and receive a `?v=<file modification time>` query so browsers fetch changed files after deployment.
+Generated assets are placed below `public/build/assets`; Vite does not empty `public/`, which also contains static application files. The build script removes generated Vite output before building. JavaScript and stylesheet URLs keep their existing paths and receive a `?v=<file modification time>` query so browsers fetch changed files after deployment.
 - `package.json` requires Node 26.15 or newer
 - `.npmrc` enforces the engine requirement
 - `.nvmrc` selects `lts/lithium`
