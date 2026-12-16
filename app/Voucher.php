@@ -331,7 +331,7 @@ class Voucher extends Model
     /**
      * The Sponsor that backs this voucher
      *
-     * @return BelongsTo
+     * @return BelongsTo<Sponsor, $this>
      */
     public function sponsor(): BelongsTo
     {
@@ -341,7 +341,7 @@ class Voucher extends Model
     /**
      * The Trader that collected this voucher
      *
-     * @return BelongsTo
+     * @return BelongsTo<Trader, $this>
      */
     public function trader(): BelongsTo
     {
@@ -351,7 +351,7 @@ class Voucher extends Model
     /**
      * The bundle that A CC may have collated this voucher into
      *
-     * @return BelongsTo
+     * @return BelongsTo<Bundle, $this>
      */
     public function bundle(): BelongsTo
     {
@@ -361,7 +361,7 @@ class Voucher extends Model
     /**
      * The Delivery the voucher was attached to
      *
-     * @return BelongsTo
+     * @return BelongsTo<Delivery, $this>
      */
     public function delivery(): BelongsTo
     {
@@ -372,7 +372,7 @@ class Voucher extends Model
      * Get the most recent voucher_state change to payment_pending.
      * There should only ever be one per voucher - but most recent safer.
      *
-     * @return HasOne
+     * @return HasOne<VoucherState, $this>
      */
     public function paymentPendedOn(): HasOne
     {
@@ -385,7 +385,7 @@ class Voucher extends Model
      * Get the most recent voucher_state change to recorded.
      * There should only ever be one per voucher - but most recent safer.
      *
-     * @return HasOne
+     * @return HasOne<VoucherState, $this>
      */
     public function recordedOn(): HasOne
     {
@@ -398,7 +398,7 @@ class Voucher extends Model
      * Get the most recent voucher_state change to 'reimbursed'.
      * There should only ever be one per voucher - but most recent safer.
      *
-     * @return HasOne
+     * @return HasOne<VoucherState, $this>
      */
     public function reimbursedOn(): HasOne
     {
@@ -437,7 +437,7 @@ class Voucher extends Model
      * Limit Vouchers to ones that have been confirmed for payment.
      * This will include both pending and reimbursed vouchers.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @return Builder
      */
     public function scopeConfirmed($query): Builder
@@ -492,7 +492,7 @@ class Voucher extends Model
     /**
      * Gets a set of vouchers in a range using shortcode, sponsor and voucher number.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @param object $rangeDef
      * @return Builder
      */
@@ -510,7 +510,7 @@ class Voucher extends Model
     /**
      * Gets a set of vouchers that are in one of given states.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @param array $states
      * @return Builder
      */
@@ -523,7 +523,7 @@ class Voucher extends Model
     /**
      * Gets a set of vouchers that are voidable.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @return Builder
      */
     public function scopeInVoidableState(Builder $query): Builder

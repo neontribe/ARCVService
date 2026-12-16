@@ -73,12 +73,10 @@ class VoucherEvaluator extends AbstractEvaluator
     {
         $results = [];
         $rules = $this->evaluations[get_class($subject)];
-        /**
-         * @var AbstractEvaluation $rule
-         * @var AbstractEvaluation $outcome
-         */
         if (array_key_exists($ruleKey, $rules)) {
+            /** @var AbstractEvaluation $rule */
             foreach ($rules[$ruleKey] as $rule) {
+                /** @var AbstractEvaluation $outcome */
                 $outcome = $rule->test($subject);
                 if ($outcome) {
                     $results[] = $outcome->toReason();

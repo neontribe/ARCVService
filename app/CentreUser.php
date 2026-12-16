@@ -6,7 +6,7 @@ use App\Notifications\StorePasswordResetNotification;
 use App\Traits\Retirable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\belongsToMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -22,9 +22,9 @@ use Illuminate\Support\Str;
  * @property string $password
  * @property string $role
  * @property bool $downloader
- * @property Note[] $notes
- * @property Centre[] $centres
- * @property Centre[] $homeCentres
+ * @property \Illuminate\Database\Eloquent\Collection<int, Note> $notes
+ * @property \Illuminate\Database\Eloquent\Collection<int, Centre> $centres
+ * @property \Illuminate\Database\Eloquent\Collection<int, Centre> $homeCentres
  */
 class CentreUser extends Authenticatable
 {
@@ -87,6 +87,8 @@ class CentreUser extends Authenticatable
     }
     /**
      * Get the Notes that belong to this CentreUser
+     *
+     * @return HasMany<Note, $this>
      */
     //Because of merge and refactoring User to CentreUser, FK has to be explicitly stated here
     public function notes(): HasMany
@@ -120,6 +122,8 @@ class CentreUser extends Authenticatable
 
     /**
      * Get the centres assigned to a user
+     *
+     * @return BelongsToMany<Centre, $this>
      */
     public function centres(): BelongsToMany
     {
@@ -128,6 +132,8 @@ class CentreUser extends Authenticatable
 
     /**
      * Gets the first homeCentre, makes it an attribute.
+     *
+     * @return Centre|null
      */
     public function getHomeCentreAttribute(): ?Model
     {
@@ -137,6 +143,8 @@ class CentreUser extends Authenticatable
     /**
      * Get the home centres for this user
      * Alas, we lack a belongsToThrough method to this is a collections.
+     *
+     * @return BelongsToMany<Centre, $this>
      */
     protected function homeCentres(): BelongsToMany
     {
