@@ -2,7 +2,7 @@
     "name": "neontribe-arcvservice",
     "private": true,
     "engines": {
-        "node": ">=22.12"
+        "node": ">=26.15"
     },
     "scripts": {
         "clean": "node -e \"require('node:fs').rmSync('public/build', { recursive: true, force: true })\"",
@@ -16,6 +16,6 @@
         "jquery": "3.8.0",
         "jquery-ui": "1.14.2",
         "sass": "1.105.1",
-        "vite": "8.4.2"
+        "vite": "8.4.4"
     }
 }
