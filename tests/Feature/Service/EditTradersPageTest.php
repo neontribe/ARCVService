@@ -10,6 +10,7 @@ use App\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Passport\ClientRepository;
 use Tests\StoreTestCase;
 
 class EditTradersPageTest extends StoreTestCase
@@ -154,6 +155,12 @@ class EditTradersPageTest extends StoreTestCase
         $user = factory(User::class)->create();
         $this->trader->users()->attach($user->id);
 
+        // Passport 13 only relates tokens whose client exists for the user's provider
+        $client = app(ClientRepository::class)->createPasswordGrantClient(
+            name: 'Test Password Grant Client',
+            provider: 'users',
+        );
+
         $accessTokenId = Str::uuid()->toString();
         $refreshTokenId = Str::uuid()->toString();
         $now = now();
@@ -161,7 +168,7 @@ class EditTradersPageTest extends StoreTestCase
         DB::table('oauth_access_tokens')->insert([
             'id' => $accessTokenId,
             'user_id' => $user->id,
-            'client_id' => 1,
+            'client_id' => $client->id,
             'name' => 'test token',
             'scopes' => '[]',
             'revoked' => false,

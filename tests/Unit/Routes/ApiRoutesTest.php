@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Laravel\Passport\ClientRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use App\Voucher;
 use App\Trader;
@@ -34,21 +35,17 @@ class ApiRoutesTest extends TestCase
         $this->user = factory(User::class)->create();
 
         // Set up password client
-        $this->artisan('passport:client', [
-            '--no-interaction' => true,
-            '--password' => null,
-        ]);
-
-        // fetch client for id and secret
-        $this->client = DB::table('oauth_clients')
-            ->where('password_client', 1)
-            ->first()
-        ;
+        // Passport 13 stores hashed secrets; the plain one is only on the new client
+        $this->client = app(ClientRepository::class)->createPasswordGrantClient(
+            name: 'Test Password Grant Client',
+            provider: 'users',
+            confidential: true,
+        );
 
         // Override the .env values with the newly created client.
         config([
             'passport.password_client' => (int) $this->client->id,
-            'passport.password_client_secret' => $this->client->secret,
+            'passport.password_client_secret' => $this->client->plainSecret,
         ]);
 
         // Setup a centre
@@ -137,7 +134,6 @@ class ApiRoutesTest extends TestCase
             [
                 'error' => 'invalid_grant',
                 'error_description' => 'The user credentials were incorrect.',
-                'message' => 'The user credentials were incorrect.',
             ],
             json_decode($response, true)
         );
