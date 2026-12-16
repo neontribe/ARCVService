@@ -3,16 +3,17 @@
 ## Current usage and build
 
 - The Service loads `public/js/app.js` synchronously in the page head. Blade inline scripts rely on the global `window.$` / `window.jQuery`, so the bundle must remain a classic IIFE rather than an ES module.
-- The application bundle installs jQuery UI datepicker and the Bootstrap 3 collapse/dropdown plugins. Bootstrap 3 JavaScript requires jQuery 3; keep jQuery at 3.7.x until Bootstrap is replaced.
+- The application bundle installs jQuery UI datepicker and the Bootstrap 3 collapse/dropdown plugins. Bootstrap 3 JavaScript requires jQuery 3; the project currently uses jQuery 3.8.0. Replace the Bootstrap plugins before considering jQuery 4.
 - Sass sources are `resources/assets/sass/app.scss` and `datepicker.scss`. Their compiled paths remain `public/css/app.css` and `public/store/css/datepicker.css`.
-- Vite builds the app bundle and app stylesheet together, then builds the datepicker stylesheet separately. `npm run build` is used by deployment scripts after `npm ci`; `npm run watch` watches both builds.
-- Generated assets are placed below `public/build/assets`; Vite does not empty `public/`, which also contains static application files. `npm run clean` removes only `public/build` before a build to prevent stale hashed assets. `package.json` requires Node 22.12 or newer, and `.npmrc` enforces that requirement; use the Node version selected by `.nvmrc`.
+- `build.mjs` runs both Vite builds with shared settings. `npm run build` creates production assets, `npm run dev` creates unminified assets with source maps, and `npm run watch` rebuilds both targets when their sources change.
+- Generated assets are placed below `public/build/assets`; Vite does not empty `public/`, which also contains static application files. The build script removes only generated Vite output and known stale Mix artifacts before building. JavaScript and stylesheet URLs keep their existing paths and receive a `?v=<file modification time>` query so browsers fetch changed files after deployment.
+- `package.json` requires Node 26.15 or newer, `.npmrc` enforces the engine requirement, `.nvmrc` selects `lts/lithium`, and `.node-version` pins Node 26.15.0. Production builds silence Sass dependency deprecation warnings; `dev` and `watch` leave them visible.
+- Source maps are emitted for development builds only. The classic IIFE script tag remains synchronous so inline Blade scripts can use the global jQuery.
 
 ## Keep for now
 
 - `bootstrap-sass` 3.4.3 remains intentionally pinned to preserve Bootstrap 3 styling and markup.
-- jQuery remains 3.7.1 because Bootstrap 3's JavaScript is not compatible with jQuery 4.
-- `jquery-ui` 1.14.2 is used for datepicker fallback support. Confirm supported browsers and date-entry behavior before removing it.
+- jQuery UI 1.14.2 remains for datepicker fallback support; its stylesheet includes only the core, datepicker, and theme CSS rather than the full theme bundle. Confirm supported browsers and date-entry behavior before removing it.
 
 ## Remaining upgrade work
 

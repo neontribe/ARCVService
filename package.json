@@ -5,14 +5,12 @@
         "node": ">=26.15"
     },
     "scripts": {
-        "clean": "node -e \"require('node:fs').rmSync('public/build', { recursive: true, force: true })\"",
-        "build": "npm run clean && vite build && vite build --config vite.datepicker.config.mjs",
-        "dev": "npm run clean && vite build --mode development && vite build --config vite.datepicker.config.mjs --mode development",
-        "watch": "npm run clean && concurrently \"vite build --mode development --watch\" \"vite build --config vite.datepicker.config.mjs --mode development --watch\""
+        "build": "node build.mjs",
+        "dev": "node build.mjs --minify false --sourcemap",
+        "watch": "node build.mjs --minify false --sourcemap --watch"
     },
     "devDependencies": {
         "bootstrap-sass": "3.4.3",
-        "concurrently": "10.1.0",
         "jquery": "3.8.0",
         "jquery-ui": "1.14.2",
         "sass": "1.105.1",

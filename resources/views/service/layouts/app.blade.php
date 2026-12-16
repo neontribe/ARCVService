@@ -12,9 +12,9 @@
 
     <!-- Styles -->
     <link rel="stylesheet" href="{{ asset('store/assets/google/fonts.css') }}" >
-    <link href="{{ asset('css/app.css') }}" rel="stylesheet">
+    <link href="{{ \App\Support\VersionedAsset::url('css/app.css') }}" rel="stylesheet">
     <!-- Scripts, so jquery/bootstrap are available -->
-    <script src="{{ asset('js/app.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('js/app.js') }}"></script>
 </head>
 <body>
     <div id="app">

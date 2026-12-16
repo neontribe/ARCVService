@@ -9,7 +9,7 @@ Set up your local environment:
 
 switch to 
 - php version 8.3
-- node lts/jod
+- node lts/lithium
   - there's an `.nvmrc` if you use nvm
 
 with Docker installed, enabled and running: 
