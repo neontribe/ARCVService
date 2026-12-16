@@ -44,22 +44,10 @@ class LoginProxy
      */
     public function attemptLogin($email, $password)
     {
-        /*
-         * So SQLLite and MySQL treat "having" differently
-         * - SQLLite requires a "group by" for a "having"
-         * - MySQL is happy to assume a single group if unspecified.
-         */
-        // fetch the users with the email
         $user = User::where('email', $email)
-            // that have at least one enabled
-            ->withCount([
-                'traders' => function ($query) {
-                    return $query->whereNull('traders.disabled_at');
-                },
-            ])
-            // group on email to keep SQLlite happy
-            ->groupBy('email')
-            ->having('traders_count', '>', 0)
+            ->whereHas('traders', function ($query) {
+                $query->whereNull('traders.disabled_at');
+            })
             ->first();
 
         if (!is_null($user)) {

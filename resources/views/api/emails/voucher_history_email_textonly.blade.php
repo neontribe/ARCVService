@@ -4,12 +4,16 @@
 
 Hi {{ $user }},
 
-You've requested a copy of {{ $trader }}'s voucher payment records. The records are attached to this email for your
+You've requested a copy of {{ $trader }}'s voucher payment records. The report is attached to this email for your
 reference.
 
-The file includes payment records from {{ $date }}@isset($max_date) to {{ $max_date }}. @endisset
+@if ($file === '')
+There are no voucher payment records{{ $date ? ' for ' . $date : '' }}.
+@else
+The file includes payment records from {{ $date }}@isset($max_date) to {{ $max_date }}@endisset.
 Total Vouchers: {{ count($vouchers) }}
 Total Value: £{{ count($vouchers) }}
+@endif
 
 The attached file is best viewed through a spreadsheet program such as Microsoft Excel, LibreOffice Calc or Google
 Sheets. If you have any problems with opening or downloading it, please email <a

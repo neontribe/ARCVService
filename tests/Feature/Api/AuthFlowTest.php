@@ -109,6 +109,46 @@ class AuthFlowTest extends TestCase
             ->assertJsonPath('0.id', $this->trader->id);
     }
 
+    public function testLoginEligibilityQueryDoesNotGroupUserRecords(): void
+    {
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+
+        $this->login();
+
+        $eligibilityQuery = collect($queries)->first(fn ($sql) => str_contains($sql, 'trader_user'));
+        $this->assertNotNull($eligibilityQuery);
+        $this->assertStringNotContainsString('group by', strtolower($eligibilityQuery));
+    }
+
+    public function testLoginRequiresAnEnabledTrader(): void
+    {
+        $this->trader->update(['disabled_at' => now()]);
+
+        $this->postJson(route('api.login'), [
+            'username' => $this->user->email,
+            'password' => 'secret',
+        ])->assertUnauthorized()->assertJsonPath('error', 'invalid_credentials');
+
+        $this->user->traders()->detach();
+        $this->postJson(route('api.login'), [
+            'username' => $this->user->email,
+            'password' => 'secret',
+        ])->assertUnauthorized()->assertJsonPath('error', 'invalid_credentials');
+    }
+
+    public function testLoginRejectsDeletedTraders(): void
+    {
+        $this->trader->delete();
+
+        $this->postJson(route('api.login'), [
+            'username' => $this->user->email,
+            'password' => 'secret',
+        ])->assertUnauthorized()->assertJsonPath('error', 'invalid_credentials');
+    }
+
     public function testProtectedRouteRejectsMissingOrJunkToken(): void
     {
         $this->getTraders(null)->assertUnauthorized();

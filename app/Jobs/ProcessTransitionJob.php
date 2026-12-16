@@ -125,13 +125,16 @@ class ProcessTransitionJob implements ShouldQueue
      */
     public function handle(): void
     {
-        Auth::logout();
+        // The default guard differs by context: "web" (session) on a queue worker,
+        // but Passport's TokenGuard when run on the sync queue inside an API request.
+        // TokenGuard has no login()/logout(), so only use methods common to both.
+        Auth::forgetUser();
 
         // Login if we're not
         if (Auth::check()) {
             $loginMessage = "This session already has a user [%s]";
         } else {
-            Auth::login(User::find($this->runAsId));
+            Auth::setUser(User::find($this->runAsId));
             $loginMessage = "This session logged in [%s]";
         }
         $id = Auth::user()->id;
@@ -150,7 +153,7 @@ class ProcessTransitionJob implements ShouldQueue
             $key = Str::uuid();
             Cache::put($key, $response->constructResponseMessage());
             $this->setOutput(['key' => $key]);
-            Auth::logout();
+            Auth::forgetUser();
         } else {
             Log::error(sprintf("Incorrect user [%s] for transition job expecting [%d]", $id, $this->runAsId));
         }

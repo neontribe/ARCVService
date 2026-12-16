@@ -56,13 +56,27 @@ docker compose -f local/docker-compose.yml exec app sh -c 'mkdir -p ./storage/ap
 echo "===> Creating Passport password grant client..."
 PASSPORT_OUTPUT=$(docker compose -f local/docker-compose.yml exec -T app php artisan passport:client --password --name="Rose Vouchers Password Grant Client" --provider=users --no-interaction)
 
-CLIENT_ID=$(echo "$PASSPORT_OUTPUT" | grep -i "Client ID" | awk '{print $NF}' | tr -d '\r')
-CLIENT_SECRET=$(echo "$PASSPORT_OUTPUT" | grep -i "Client secret" | awk '{print $NF}' | tr -d '\r')
+# Read the value off the "Client ID ... 3" / "Client Secret ... xyz" detail lines
+# (the "don't lose it!" warning line starts with WARN, so it is ignored).
+passport_detail() {
+  printf '%s\n' "$PASSPORT_OUTPUT" | tr -d '\r' |
+    awk -v label="$1" 'tolower($0) ~ "^ *" tolower(label) " *\\." { print $NF; exit }'
+}
+
+CLIENT_ID=$(passport_detail "Client ID")
+CLIENT_SECRET=$(passport_detail "Client Secret")
 
 if [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ]; then
   echo "===> Adding Passport client credentials to .env..."
-  KEY="PASSWORD_CLIENT" VAL="$CLIENT_ID" awk 'index($0, ENVIRON["KEY"] "=") == 1 { print ENVIRON["KEY"] "=" ENVIRON["VAL"]; next } { print }' .env > .env.tmp && mv .env.tmp .env
-  KEY="PASSWORD_CLIENT_SECRET" VAL="$CLIENT_SECRET" awk 'index($0, ENVIRON["KEY"] "=") == 1 { print ENVIRON["KEY"] "=" ENVIRON["VAL"]; next } { print }' .env > .env.tmp && mv .env.tmp .env
+  set_env_var() {
+    grep -q "^$1=" .env || echo "$1=" >> .env
+    KEY="$1" VAL="$2" awk 'index($0, ENVIRON["KEY"] "=") == 1 { print ENVIRON["KEY"] "=" ENVIRON["VAL"]; next } { print }' .env > .env.tmp && mv .env.tmp .env
+  }
+  set_env_var PASSWORD_CLIENT "$CLIENT_ID"
+  set_env_var PASSWORD_CLIENT_SECRET "$CLIENT_SECRET"
+else
+  echo "!!!> Could not parse Passport client credentials; .env not updated."
+  echo "$PASSPORT_OUTPUT"
 fi
 
 echo "===> Compiling frontend assets..."
