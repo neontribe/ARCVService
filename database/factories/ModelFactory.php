@@ -13,6 +13,7 @@
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factory;
+use Illuminate\Support\Str;
 
 /** @var Factory $factory */
 
@@ -27,7 +28,7 @@ $factory->define(App\AdminUser::class, function (Faker\Generator $faker) {
         'name' => $faker->name,
         'email' => $faker->unique()->safeEmail,
         'password' => $password ?: $password = bcrypt('secret'),
-        'remember_token' => str_random(10),
+        'remember_token' => Str::random(10),
     ];
 });
 
@@ -38,7 +39,7 @@ $factory->define(App\User::class, function (Faker\Generator $faker) {
         'name' => $faker->name,
         'email' => $faker->unique()->safeEmail,
         'password' => $password ?: $password = bcrypt('secret'),
-        'remember_token' => str_random(10),
+        'remember_token' => Str::random(10),
     ];
 });
 
@@ -52,7 +53,7 @@ $factory->define(App\CentreUser::class, function (Faker\Generator $faker) {
         'name' => $faker->name,
         'email' => $faker->unique()->safeEmail,
         'password' => $password ?: $password = bcrypt('secret'),
-        'remember_token' => str_random(10),
+        'remember_token' => Str::random(10),
         'role' => 'centre_user',
     ];
 });
@@ -89,7 +90,7 @@ $factory->state(App\CentreUser::class, 'FMUser', function (Faker\Generator $fake
         'name' => $faker->name,
         'email' => $faker->unique()->safeEmail,
         'password' => $password ?: $password = bcrypt('secret'),
-        'remember_token' => str_random(10),
+        'remember_token' => Str::random(10),
         'role' => 'foodmatters_user',
         'downloader' => true,
     ];

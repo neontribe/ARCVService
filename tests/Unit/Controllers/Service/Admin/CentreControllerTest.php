@@ -8,6 +8,7 @@ use App\Sponsor;
 use Faker\Factory;
 use Faker\Generator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Tests\StoreTestCase;
 
 class CentreControllerTest extends StoreTestCase
@@ -32,7 +33,7 @@ class CentreControllerTest extends StoreTestCase
             'name' => $this->faker->city,
             'sponsor_id' => $this->sponsor->id,
             'prefix' => strtoupper($this->faker->lexify(str_repeat('?', random_int(1, 5)))),
-            'print_pref' => array_random(config('arc.print_preferences')),
+            'print_pref' => Arr::random(config('arc.print_preferences')),
             'can_collect' => random_int(0, 1)
         ];
     }
