@@ -411,7 +411,7 @@ class RegistrationController extends Controller
             ->get()
             ->sortBy('family.pri_carer', SORT_NATURAL);
 
-        if (empty($registrations)) {
+        if ($registrations->isEmpty()) {
             return redirect()
                 ->route('store.dashboard')
                 ->with('error_message', 'No Registrations in that centre.');

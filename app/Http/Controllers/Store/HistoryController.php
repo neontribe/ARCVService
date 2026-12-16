@@ -15,6 +15,7 @@ class HistoryController extends Controller
     public function show(Registration $registration)
     {
         $datesCollection = collect();
+        $amountsByWeek = [];
         $all_carers = $registration->family->carers->all();
         $disbursedBundlesQuery = $registration->bundles()->disbursed()->orderBy('disbursed_at', 'desc');
         /** @var Collection $disbursedBundles */
@@ -46,18 +47,21 @@ class HistoryController extends Controller
                         }
                     );
 
-                $weeklyCollections->amount = 0;
+                $amount = 0;
 
                 foreach ($weeklyCollections as $bundle) {
-                    $weeklyCollections->amount += $bundle->vouchers->count();
+                    $amount += $bundle->vouchers->count();
                 }
 
                 // Attach collection of bundles to date
-                $datesCollection[$dateTime->startOfWeek()->format('d-m-y')] = $weeklyCollections;
+                $date = $dateTime->startOfWeek()->format('d-m-y');
+                $amountsByWeek[$date] = $amount;
+                $datesCollection[$date] = $weeklyCollections;
             }
 
             // Reverse order to have the most recent date first.
-            $datesCollection = ($datesCollection)->reverse();
+            $datesCollection = $datesCollection->reverse();
+            $amountsByWeek = array_reverse($amountsByWeek, true);
         }
 
         return view('store.collection_history', [
@@ -65,6 +69,7 @@ class HistoryController extends Controller
             'pri_carer' => array_shift($all_carers),
             'bundles' => $disbursedBundles,
             'bundles_by_week' => $datesCollection,
+            'amounts_by_week' => $amountsByWeek,
             'programme' => $programme,
         ]);
     }

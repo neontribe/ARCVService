@@ -27,6 +27,19 @@ class ServiceLiveVouchersPageTest extends StoreTestCase
         ;
     }
 
+    public function testAdminCanViewLiveVouchersWithoutSearchOrReset(): void
+    {
+        $this->adminUser = factory(AdminUser::class)->create();
+        $voucher = factory(Voucher::class)->state('dispatched')->create();
+
+        $this->actingAs($this->adminUser, 'admin')
+            ->get(route('admin.vouchers.search'))
+            ->assertResponseOk()
+            ->seeInElement('h1', 'View live vouchers')
+            ->seeInElement('td', $voucher->code)
+        ;
+    }
+
     public function testAdminCanSearchASingleLiveVoucher(): void
     {
         $this->adminUser = factory(AdminUser::class)->create();
