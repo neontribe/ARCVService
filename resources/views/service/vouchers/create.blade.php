@@ -6,6 +6,11 @@
         <div id="main-content">
 
             <h1>Add a batch of voucher codes</h1>
+            @if (Session::get('error_message'))
+                <div class="alert alert-danger">
+                    {{ Session::get('error_message') }}
+                </div>
+            @endif
 
             <p>Use the form below to add a new batch of vouchers. Select an area, and then enter the starting and ending
                 voucher code numbers.</p>
@@ -54,19 +59,23 @@
 
             <div>
                 <p>
-                    Note: the current format will pad "0"s to the current number; up to 5 characters.<br>
-                    For example, in an area that might be coded as "RVNT"
+                    Note: type the numbers exactly as they are printed on the vouchers, including any leading "0"s.
+                    No "0"s are added for you.<br>
+                    The start and end must be padded with "0"s in the same way.<br>
+                    For example
                 </p>
                 <ul>
                     <li>
-                        <span>12 adds 3 zeros and becomes "RVNT00012"</span>
+                        <span>in an area coded as "RAD", 0000001 becomes "RAD0000001"</span>
                     </li>
                     <li>
-                        <span>9999 adds a zero and becomes "RVNT09999"</span>
+                        <span>in an area coded as "RVNT", 12 becomes "RVNT12", <strong>not</strong> "RVNT00012"</span>
                     </li>
-
                     <li>
-                        <span>10000 does <strong>not</strong> add a zero and becomes "RVNT10001"</span>
+                        <span>0000001 to 0000500 is accepted, as is 99990 to 100010</span>
+                    </li>
+                    <li>
+                        <span>00001 to 0000500 is <strong>not</strong> accepted</span>
                     </li>
                 </ul>
             </div>
