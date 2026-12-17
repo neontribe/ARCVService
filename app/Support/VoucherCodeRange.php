@@ -6,6 +6,9 @@ use Generator;
 
 final class VoucherCodeRange
 {
+    public const CONFLICT_PADDED = 'width_padded';
+    public const CONFLICT_UNPADDED = 'width_unpadded';
+    public const CONFLICT_MIXED = 'width_mixed';
     public readonly string $shortcode;
     public readonly int $start;
     public readonly int $end;
@@ -59,6 +62,30 @@ final class VoucherCodeRange
     public function count(): int
     {
         return max(0, $this->end - $this->start + 1);
+    }
+
+    public function isPadded(): bool
+    {
+        return $this->width > strlen((string)$this->start);
+    }
+
+    public function widthConflict(?int $paddedMin, ?int $paddedMax, ?int $shortest): ?string
+    {
+        if ($shortest === null) {
+            return null;
+        }
+
+        if ($paddedMin === null) {
+            return ($this->isPadded() && $this->width > $shortest) ? self::CONFLICT_UNPADDED : null;
+        }
+
+        if ($paddedMin !== $paddedMax) {
+            return ($this->isPadded() || $this->width < $paddedMax) ? self::CONFLICT_MIXED : null;
+        }
+
+        $fits = $this->isPadded() ? $this->width === $paddedMin : $this->width >= $paddedMin;
+
+        return $fits ? null : self::CONFLICT_PADDED;
     }
 
     public function label(): string

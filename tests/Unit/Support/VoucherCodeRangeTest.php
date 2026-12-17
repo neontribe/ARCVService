@@ -57,6 +57,59 @@ class VoucherCodeRangeTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('paddedProvider')]
+    public function it_identifies_zero_padded_starts(string $digits, bool $expected): void
+    {
+        $range = VoucherCodeRange::fromTypedDigits('TST', $digits, $digits);
+
+        $this->assertSame($expected, $range->isPadded());
+    }
+
+    public static function paddedProvider(): array
+    {
+        return [
+            'zero' => ['0', false],
+            'double zero' => ['00', true],
+            'padded number' => ['00501', true],
+            'unpadded number' => ['501', false],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('widthConflictProvider')]
+    public function it_checks_a_batch_against_the_sponsor_widths(
+        string $start,
+        ?int $paddedMin,
+        ?int $paddedMax,
+        ?int $shortest,
+        ?string $expected
+    ): void {
+        $range = VoucherCodeRange::fromTypedDigits('TST', $start, $start);
+
+        $this->assertSame($expected, $range->widthConflict($paddedMin, $paddedMax, $shortest));
+    }
+
+    public static function widthConflictProvider(): array
+    {
+        return [
+            'no vouchers accepts padded start' => ['00001', null, null, null, null],
+            'no vouchers accepts unpadded start' => ['1', null, null, null, null],
+            'padded width accepts same width' => ['00501', 5, 5, 5, null],
+            'padded width accepts natural rollover' => ['100000', 5, 5, 5, null],
+            'padded width rejects wider padding' => ['0000501', 5, 5, 5, VoucherCodeRange::CONFLICT_PADDED],
+            'padded width rejects narrower padding' => ['0501', 5, 5, 5, VoucherCodeRange::CONFLICT_PADDED],
+            'padded width rejects shorter unpadded batch' => ['12', 5, 5, 5, VoucherCodeRange::CONFLICT_PADDED],
+            'unpadded codes accept padding within shortest width' => ['001', null, null, 3, null],
+            'unpadded codes accept shorter padding' => ['01', null, null, 3, null],
+            'unpadded codes reject longer padding' => ['0001', null, null, 3, VoucherCodeRange::CONFLICT_UNPADDED],
+            'unpadded codes accept unpadded batch' => ['7', null, null, 3, null],
+            'mixed widths reject padded batch' => ['00001', 5, 7, 5, VoucherCodeRange::CONFLICT_MIXED],
+            'mixed widths reject short unpadded batch' => ['123456', 5, 7, 5, VoucherCodeRange::CONFLICT_MIXED],
+            'mixed widths accept unpadded batch at widest width' => ['1234567', 5, 7, 5, null],
+        ];
+    }
+
+    #[Test]
     public function it_stamps_the_first_and_last_codes_as_typed(): void
     {
         $range = VoucherCodeRange::fromTypedDigits('RAD', '0000001', '0000500', 7);
