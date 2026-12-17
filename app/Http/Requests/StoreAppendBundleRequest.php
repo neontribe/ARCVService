@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Voucher;
+use App\Support\VoucherCode;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAppendBundleRequest extends FormRequest
@@ -59,8 +59,7 @@ class StoreAppendBundleRequest extends FormRequest
         $input = array_filter($this->all(['start', 'end']), 'strlen');
 
         foreach ($input as $key => $value) {
-            $clean = Voucher::cleanCodes((array)$value);
-            $input[$key] = strtoupper(array_shift($clean));
+            $input[$key] = VoucherCode::clean($value);
         }
 
         $this->replace($input);

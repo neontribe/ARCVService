@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Voucher;
+use App\Support\VoucherCode;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -49,8 +49,7 @@ class AdminUpdateVoucherRequest extends FormRequest
 
         foreach ($input as $key => $value) {
             if (in_array($key, ['voucher-start', 'voucher-end'])) {
-                $clean = Voucher::cleanCodes((array)$value);
-                $input[$key] = strtoupper((array_shift($clean)));
+                $input[$key] = VoucherCode::clean($value);
             }
         }
         // replace old input with new input
