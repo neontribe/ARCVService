@@ -40,18 +40,18 @@ rm -f "${SRCNAME}"_"${RELVER}"_staging.tgz
 tar --no-xattrs --no-acls -cvzf "${SRCNAME}"_"${RELVER}"_staging.tgz  \
     --exclude=".DS_Store" \
     --exclude="._*" \
+    --exclude="${SRCNAME}/.junie" \
     --exclude="${SRCNAME}/.editorconfig" \
     --exclude="${SRCNAME}/.env" \
     --exclude="${SRCNAME}/.env.example" \
-    --exclude="${SRCNAME}/.env.ghactions" \
-    --exclude="${SRCNAME}/.docker" \
     --exclude="${SRCNAME}/.git" \
     --exclude="${SRCNAME}/.gitattributes" \
     --exclude="${SRCNAME}/.github" \
     --exclude="${SRCNAME}/.gitignore" \
-    --exclude="${SRCNAME}/.husky" \
     --exclude="${SRCNAME}/.idea" \
     --exclude="${SRCNAME}/.nvmrc" \
+    --exclude="${SRCNAME}/.node-version" \
+    --exclude="${SRCNAME}/.phpunit.cache" \
     --exclude="${SRCNAME}/.shellcheck.sh" \
     --exclude="${SRCNAME}/build" \
     --exclude="${SRCNAME}/docs" \
@@ -68,6 +68,11 @@ tar --no-xattrs --no-acls -cvzf "${SRCNAME}"_"${RELVER}"_staging.tgz  \
     --exclude="${SRCNAME}/README.md" \
     --exclude="${SRCNAME}/staging_rsa.enc" \
     --exclude="${SRCNAME}/package-lock.json" \
+    --exclude="${SRCNAME}/.npmrc" \
+    --exclude="${SRCNAME}/build.mjs" \
+    --exclude="${SRCNAME}/server.php" \
+    --exclude="${SRCNAME}/.phpunit.result.cache" \
+    --exclude="${SRCNAME}/.php-cs-fixer.cache" \
     "${SRCNAME}"
 
 cd "${SRCNAME}" || exit
