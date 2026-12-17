@@ -2,6 +2,8 @@
 
 namespace App;
 
+use App\Support\VoucherCode;
+use App\Support\VoucherCodeRange;
 use App\Traits\Statable;
 use Auth;
 use DateTimeInterface;
@@ -84,8 +86,6 @@ class Voucher extends Model
     public static array $rules = [
         // Might need to add a 'sometimes' if any required fields can be absent from requests.
         'trader_id' => ['numeric', 'exists:traders,id'],
-        // My regex might be pants... but until we get the edit form spun up who cares?
-        'code' => ['required', 'unique:vouchers', 'regex:[A-Z]{2,5}[0-9]{4,8}'],
         // Not sure about this one. We might be able to secify config instead.
         'currentstate' => ['required', 'in_array:voucher_state,to', 'max:24'],
         'sponsor_id' => ['numeric', 'required', 'exists:sponsors,id'],
@@ -101,7 +101,7 @@ class Voucher extends Model
     {
         return array_map(
             static function ($code) {
-                return str_replace(" ", "", $code);
+                return VoucherCode::stripSpaces($code);
             },
             $codes
         );
@@ -117,33 +117,18 @@ class Voucher extends Model
     public static function generateCodeRange($start, $end = "")
     {
         // There should always be a start. The request will fail before validation before this point if there isn't
-        $startMatch = self::splitShortcodeNumeric($start);
-
-        // Gets the whole string match and plumbs it onto the start of the voucher codes.
-        $voucherCodes[] = $startMatch[0];
+        $startCode = VoucherCode::tryParse($start);
 
         // Make a range if there's an End value
         if (!empty($end)) {
-            $endMatch = self::splitShortcodeNumeric($end);
-
-            // Grab integer versions of each thing.
-            $startVal = (int)$startMatch['number'];
-            $endVal = (int)$endMatch['number'];
-
-            // Generate codes!
-            for ($val = $startVal + 1; $val <= $endVal; $val++) {
-                // Assemble code, add to voucherCodes[]
-                // We appear to be producing codes that are "0" str_pad on the left, to variable characters
-                // We'll use the $start's numeric length as the value to pad to.
-                $voucherCodes[] = $startMatch['shortcode'] . str_pad(
-                    $val,
-                    strlen($startMatch['number']),
-                    "0",
-                    STR_PAD_LEFT
-                );
+            // The range uses the start's shortcode and pads to the start's numeric length.
+            $range = VoucherCodeRange::fromCodes($startCode, VoucherCode::tryParse($end));
+            if ($range->count() > 0) {
+                return iterator_to_array($range->codes(), false);
             }
         }
-        return $voucherCodes;
+        // No End, or an End before the Start; just the start code.
+        return [(string)$startCode];
     }
 
     /**
@@ -175,28 +160,21 @@ class Voucher extends Model
 
     /**
      * Creates a rangeDef structure
-     * TODO: convert to class?
      *
      * @param string $startCode
      * @param string $endCode
-     * @return object
+     * @return VoucherCodeRange
      */
     public static function createRangeDefFromVoucherCodes($startCode, $endCode)
     {
         // Add the sponsor's id, use the start code.
-        $rangeDef['sponsor_id'] = self::where('code', $startCode)->firstOrFail()->sponsor_id;
+        $sponsorId = self::where('code', $startCode)->firstOrFail()->sponsor_id;
 
-        // Slightly complicated way of making an object that represents the range.
-        // Destructure the output of into an assoc array
-        ['shortcode' => $rangeDef['shortcode'],
-            'number' => $rangeDef['start']] = self::splitShortcodeNumeric($startCode);
-        ['number' => $rangeDef['end']] = self::splitShortcodeNumeric($endCode);
-
-        // Modify the start/end numbers to integers
-        $rangeDef["start"] = (int)$rangeDef["start"];
-        $rangeDef["end"] = (int)$rangeDef["end"];
-
-        return (object)$rangeDef;
+        return VoucherCodeRange::fromCodes(
+            VoucherCode::tryParse($startCode),
+            VoucherCode::tryParse($endCode),
+            $sponsorId
+        );
     }
 
     /**
@@ -220,15 +198,29 @@ class Voucher extends Model
      */
     public static function splitShortcodeNumeric(string $code): bool|array
     {
-        // Clean the code
-        $clean = self::cleanCodes([$code]);
-        $code = array_shift($clean);
-        // Init matches
-        $matches = [];
-        // split into named matches and return
-        return preg_match("/^(?<shortcode>\D*)(?<number>\d+)$/", $code, $matches) === 1
-            ? $matches
-            : false;
+        $parsed = VoucherCode::tryParse($code);
+        if ($parsed === null) {
+            return false;
+        }
+        // The same shape as named preg matches.
+        return [
+            0 => (string)$parsed,
+            'shortcode' => $parsed->shortcode,
+            1 => $parsed->shortcode,
+            'number' => $parsed->digits,
+            2 => $parsed->digits,
+        ];
+    }
+
+    /**
+     * SQL for the integer part of a voucher's code; MySQL only.
+     *
+     * @param string $shortcode
+     * @return string
+     */
+    private static function codeNumberSql(string $shortcode): string
+    {
+        return "cast(replace(code, '{$shortcode}', '') as signed)";
     }
 
     /**
@@ -244,6 +236,8 @@ class Voucher extends Model
 
                 // Set some important variables for the query. breaks SQLlite.
                 DB::statement('SET @t5initialId=0, @t5start=0, @t5previous=0, @t4initialId=0, @t4start=0, @t4previous=0;');
+
+                $codeNumber = self::codeNumberSql($shortcode);
 
                 /* This seems to be the fastest way to find the start and end of each "range" of vouchers;
                  * in this case specified by vouchers that are not in deliveries.
@@ -274,7 +268,7 @@ class Voucher extends Model
                             id as final_id
                         FROM (
                             # T5 sub-query that gets the vouchers in a state we want under a specific shortcode.
-                            SELECT cast(replace(code, '{$shortcode}', '') as signed) as end, id
+                            SELECT {$codeNumber} as end, id
                             FROM vouchers
                             WHERE code REGEXP '^{$shortcode}[0-9]+\$'
                               AND currentstate = 'printed'
@@ -294,7 +288,7 @@ class Voucher extends Model
                                      @t4previous := end as end,
                                      id
                                  FROM (
-                                      SELECT cast(replace(code, '{$shortcode}', '') as signed) as end, id
+                                      SELECT {$codeNumber} as end, id
                                       FROM vouchers
                                       WHERE code REGEXP '^{$shortcode}[0-9]+\$'
                                         AND currentstate = 'printed'
@@ -502,7 +496,7 @@ class Voucher extends Model
             ->where('code', 'REGEXP', "^{$rangeDef->shortcode}[0-9]+\$") // Just vouchers that start with our shortcode
             ->where('sponsor_id', $rangeDef->sponsor_id) // that are in the sponsor (performance, using the index)
             ->whereBetween(
-                DB::raw("cast(replace(code, '{$rangeDef->shortcode}', '') as signed)"),
+                DB::raw(self::codeNumberSql($rangeDef->shortcode)),
                 [$rangeDef->start, $rangeDef->end]
             );
     }
