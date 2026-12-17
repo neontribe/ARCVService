@@ -137,26 +137,41 @@ class Bundle extends Model
         return $errors;
     }
 
+    /**
+     * @return BelongsTo<Registration, $this>
+     */
     public function registration(): BelongsTo
     {
         return $this->belongsTo(Registration::class);
     }
 
+    /**
+     * @return HasMany<Voucher, $this>
+     */
     public function vouchers(): HasMany
     {
         return $this->hasMany(Voucher::class);
     }
 
+    /**
+     * @return BelongsTo<Carer, $this>
+     */
     public function collectingCarer(): BelongsTo
     {
         return $this->belongsTo(Carer::class);
     }
 
+    /**
+     * @return BelongsTo<Centre, $this>
+     */
     public function disbursingCentre(): BelongsTo
     {
         return $this->belongsTo(Centre::class);
     }
 
+    /**
+     * @return BelongsTo<CentreUser, $this>
+     */
     public function disbursingUser(): BelongsTo
     {
         return $this->belongsTo(CentreUser::class);

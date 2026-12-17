@@ -72,12 +72,12 @@
                                 <strong>
                                     {{ $credits['reason_vouchers'] }}
                                 </strong>
-                                {{ str_plural('voucher', $credits['reason_vouchers']) }}
+                                {{ \Illuminate\Support\Str::plural('voucher', $credits['reason_vouchers']) }}
                                 because
                                 @if ($credits['count'] > 1)
                                     {{ $credits['count'] }}
                                     of the
-                                    {{ str_plural($credits['entity'], $credits['count']) }}
+                                    {{ \Illuminate\Support\Str::plural($credits['entity'], $credits['count']) }}
                                     are
                                 @else
                                     @if ($credits['entity'] == 'family')
@@ -85,7 +85,7 @@
                                     @else
                                         one
                                     @endif
-                                    {{ str_plural($credits['entity'], $credits['count']) }}
+                                    {{ \Illuminate\Support\Str::plural($credits['entity'], $credits['count']) }}
                                     is
                                 @endif
                                 {{ $credits['reason'] }}
@@ -99,7 +99,7 @@
                         <h3><i class="fa fa-exclamation-circle" aria-hidden="true"></i> Reminder</h3>
                         @if ( count($reg["noticeReasons"]) > 0 )
                             @foreach( $reg["noticeReasons"] as $notices)
-                                <br> {{ $notices['count'] }} {{ str_plural($notices['entity'], $notices['count']) }} currently "{{ $notices['reason'] }}"
+                                <br> {{ $notices['count'] }} {{ \Illuminate\Support\Str::plural($notices['entity'], $notices['count']) }} currently "{{ $notices['reason'] }}"
                             @endforeach
                         @else
                             <p>No reminders for this family.</p>

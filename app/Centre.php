@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\belongsToMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -23,10 +23,11 @@ use Throwable;
  * @property string $print_pref
  * @property boolean $can_collect
  * @property Sponsor $sponsor
- * @property Registration[] $registrations
- * @property CentreUser[] $centreUsers
- * @property Centre[] $neighbours
- * @property Family[] $families
+ * @property Collection<int, Registration> $registrations
+ * @property Collection<int, CentreUser> $centreUsers
+ * @property Collection<int, Centre> $neighbours
+ * @property Collection<int, Family> $families
+ * @property string|false|null $selected
  */
 
 #[ObservedBy(CentreObserver::class)]
@@ -84,6 +85,8 @@ class Centre extends Model
     /**
      * All internal markets for this centre.
      * Use the open() scope to restrict to those with at least one trader.
+     *
+     * @return HasMany<Market, $this>
      */
     public function markets(): HasMany
     {
@@ -92,6 +95,8 @@ class Centre extends Model
 
     /**
      * Get the Registrations for this Centre
+     *
+     * @return HasMany<Registration, $this>
      */
     public function registrations(): HasMany
     {
@@ -100,6 +105,8 @@ class Centre extends Model
 
     /**
      * Get the CentreUsers who belong to this Centre
+     *
+     * @return BelongsToMany<CentreUser, $this>
      */
     public function centreUsers(): BelongsToMany
     {
@@ -108,6 +115,8 @@ class Centre extends Model
 
     /**
      * Get the Sponsor for this Centre
+     *
+     * @return BelongsTo<Sponsor, $this>
      */
     public function sponsor(): BelongsTo
     {
@@ -117,12 +126,17 @@ class Centre extends Model
     /**
      * Gets all the siblings under the same parent (including this one).
      * Self join; possible a better way to do this.
+     *
+     * @return HasMany<Centre, $this>
      */
     public function neighbours(): HasMany
     {
         return $this->hasMany(related: __CLASS__, foreignKey: 'sponsor_id', localKey: 'sponsor_id');
     }
 
+    /**
+     * @return HasMany<Family, $this>
+     */
     public function families(): HasMany
     {
         return $this->hasMany(Family::class, 'initial_centre_id');
@@ -130,6 +144,8 @@ class Centre extends Model
 
     /**
      * Relationship for addressing vouchers that are assigned to this centre via deliveries.
+     *
+     * @return HasManyThrough<Voucher, Delivery, $this>
      */
     public function availableVouchers(): HasManyThrough
     {

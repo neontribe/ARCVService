@@ -6,6 +6,9 @@ use Tests\StoreTestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\Centre;
 use App\CentreUser;
+use Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use URL;
 
 class LoginPageTest extends StoreTestCase
@@ -152,5 +155,91 @@ class LoginPageTest extends StoreTestCase
             ->see(config('arc.links.privacy_policy'))
             ->see('cookie-notice')
         ;
+    }
+
+    public function testLogoutCyclesTheRememberTokenAndExpiresTheRecallerCookie(): void
+    {
+        $this->post(URL::route('store.login'), [
+            'email' => 'testuser@example.com',
+            'password' => 'test_user_pass',
+            'remember' => '1',
+        ]);
+        $this->assertTrue(Auth::guard('store')->check());
+
+        // The browser sends back the (encrypted) recaller cookie it was given at login.
+        $recallerName = Auth::guard('store')->getRecallerName();
+        $loginRecaller = collect($this->response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $recallerName);
+        $this->assertNotNull($loginRecaller, 'The recaller cookie was not set on login');
+
+        $tokenBeforeLogout = $this->centreUser->fresh()->remember_token;
+        $this->assertNotEmpty($tokenBeforeLogout);
+
+        $this->call('POST', URL::route('store.logout'), [], [$recallerName => $loginRecaller->getValue()]);
+
+        $this->assertTrue(Auth::guard('store')->guest());
+        $this->assertNotSame($tokenBeforeLogout, $this->centreUser->fresh()->remember_token);
+
+        $recaller = collect($this->response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $recallerName);
+        $this->assertNotNull($recaller, 'The recaller cookie was not sent on logout');
+        $this->assertTrue($recaller->isCleared(), 'The recaller cookie was not expired on logout');
+    }
+
+    public function testLockoutBlocksACorrectPassword(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(URL::route('store.login'), [
+                'email' => 'testuser@example.com',
+                'password' => 'wrong_user_pass',
+            ]);
+        }
+
+        $this->post(URL::route('store.login'), [
+            'email' => 'testuser@example.com',
+            'password' => 'test_user_pass',
+        ]);
+
+        $this->assertTrue(Auth::guard('store')->guest());
+        $this->assertSessionHasErrors('email');
+        $this->assertStringStartsWith(
+            Str::before(trans('auth.throttle'), ':seconds'),
+            session('errors')->first('email')
+        );
+    }
+
+    public function testASuccessfulLoginClearsTheAttemptCounter(): void
+    {
+        $throttleKey = 'testuser@example.com|127.0.0.1';
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->post(URL::route('store.login'), [
+                'email' => 'testuser@example.com',
+                'password' => 'wrong_user_pass',
+            ]);
+        }
+        $this->assertSame(4, RateLimiter::attempts($throttleKey));
+
+        $this->post(URL::route('store.login'), [
+            'email' => 'testuser@example.com',
+            'password' => 'test_user_pass',
+        ]);
+        $this->assertTrue(Auth::guard('store')->check());
+        $this->assertSame(0, RateLimiter::attempts($throttleKey));
+
+        $this->post(URL::route('store.logout'));
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->post(URL::route('store.login'), [
+                'email' => 'testuser@example.com',
+                'password' => 'wrong_user_pass',
+            ]);
+        }
+
+        $this->post(URL::route('store.login'), [
+            'email' => 'testuser@example.com',
+            'password' => 'test_user_pass',
+        ])->assertRedirectedToRoute('store.dashboard');
+        $this->assertTrue(Auth::guard('store')->check());
     }
 }

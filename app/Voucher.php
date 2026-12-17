@@ -331,7 +331,7 @@ class Voucher extends Model
     /**
      * The Sponsor that backs this voucher
      *
-     * @return BelongsTo
+     * @return BelongsTo<Sponsor, $this>
      */
     public function sponsor(): BelongsTo
     {
@@ -341,7 +341,7 @@ class Voucher extends Model
     /**
      * The Trader that collected this voucher
      *
-     * @return BelongsTo
+     * @return BelongsTo<Trader, $this>
      */
     public function trader(): BelongsTo
     {
@@ -351,7 +351,7 @@ class Voucher extends Model
     /**
      * The bundle that A CC may have collated this voucher into
      *
-     * @return BelongsTo
+     * @return BelongsTo<Bundle, $this>
      */
     public function bundle(): BelongsTo
     {
@@ -361,7 +361,7 @@ class Voucher extends Model
     /**
      * The Delivery the voucher was attached to
      *
-     * @return BelongsTo
+     * @return BelongsTo<Delivery, $this>
      */
     public function delivery(): BelongsTo
     {
@@ -372,7 +372,7 @@ class Voucher extends Model
      * Get the most recent voucher_state change to payment_pending.
      * There should only ever be one per voucher - but most recent safer.
      *
-     * @return HasOne
+     * @return HasOne<VoucherState, $this>
      */
     public function paymentPendedOn(): HasOne
     {
@@ -385,7 +385,7 @@ class Voucher extends Model
      * Get the most recent voucher_state change to recorded.
      * There should only ever be one per voucher - but most recent safer.
      *
-     * @return HasOne
+     * @return HasOne<VoucherState, $this>
      */
     public function recordedOn(): HasOne
     {
@@ -398,7 +398,7 @@ class Voucher extends Model
      * Get the most recent voucher_state change to 'reimbursed'.
      * There should only ever be one per voucher - but most recent safer.
      *
-     * @return HasOne
+     * @return HasOne<VoucherState, $this>
      */
     public function reimbursedOn(): HasOne
     {
@@ -437,10 +437,10 @@ class Voucher extends Model
      * Limit Vouchers to ones that have been confirmed for payment.
      * This will include both pending and reimbursed vouchers.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @return Builder
      */
-    public function scopeConfirmed($query)
+    public function scopeConfirmed($query): Builder
     {
         $states = ['payment_pending', 'reimbursed'];
         return $query->whereIn('currentstate', $states);
@@ -450,7 +450,7 @@ class Voucher extends Model
      * @param string $code
      * @return Voucher
      */
-    public static function findByCode($code)
+    public static function findByCode($code): Voucher
     {
         return self::where('code', $code)->first();
     }
@@ -459,7 +459,7 @@ class Voucher extends Model
      * @param array $codes
      * @return Collection
      */
-    public static function findByCodes($codes)
+    public static function findByCodes($codes): Collection
     {
         return self::whereIn('code', $codes)->get();
     }
@@ -471,29 +471,32 @@ class Voucher extends Model
      *
      * @return array
      */
-    public static function getMinMaxVoucherDates(Collection $vouchers)
+    public static function getMinMaxVoucherDates(Collection $vouchers): array
     {
-        $sorted_vouchers = $vouchers->sortBy(function ($voucher) {
-            return $voucher->paymentPendedOn->created_at->timestamp;
-        })->values()->all();
+        $dates = $vouchers
+            ->map(fn ($voucher) => $voucher->paymentPendedOn->created_at ?? null)
+            ->filter()
+            ->sort()
+            ->values();
 
-        $min_date = $sorted_vouchers[0]->paymentPendedOn->created_at->format('d-m-Y');
-        $max_date = $sorted_vouchers[count($sorted_vouchers) - 1]->paymentPendedOn->created_at->format('d-m-Y');
+        if ($dates->isEmpty()) {
+            return [null, null];
+        }
 
-        // If max date is the same as min date return null.
-        $max_date = ($min_date === $max_date) ? null : $max_date;
+        $min_date = $dates->first()->format('d-m-Y');
+        $max_date = $dates->last()->format('d-m-Y');
 
-        return [$min_date, $max_date];
+        return [$min_date, $min_date === $max_date ? null : $max_date];
     }
 
     /**
      * Gets a set of vouchers in a range using shortcode, sponsor and voucher number.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @param object $rangeDef
      * @return Builder
      */
-    public function scopeInDefinedRange($query, $rangeDef)
+    public function scopeInDefinedRange($query, $rangeDef): Builder
     {
         return $query
             ->where('code', 'REGEXP', "^{$rangeDef->shortcode}[0-9]+\$") // Just vouchers that start with our shortcode
@@ -507,11 +510,11 @@ class Voucher extends Model
     /**
      * Gets a set of vouchers that are in one of given states.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @param array $states
      * @return Builder
      */
-    public function scopeInOneOfStates(Builder $query, $states)
+    public function scopeInOneOfStates(Builder $query, $states): Builder
     {
         return $query
             ->whereIn('currentstate', $states);
@@ -520,10 +523,10 @@ class Voucher extends Model
     /**
      * Gets a set of vouchers that are voidable.
      *
-     * @param Builder $query
+     * @param Builder<Voucher> $query
      * @return Builder
      */
-    public function scopeInVoidableState(Builder $query)
+    public function scopeInVoidableState(Builder $query): Builder
     {
         $voidable_states = ['dispatched'];
         return $query
@@ -586,7 +589,7 @@ class Voucher extends Model
             "reimbursedOn" => $this->reimbursedOn->created_at->format("Y/m/d"),
         ];
         if ($includeVoucherStates) {
-            $v["vouchere_states"] = $this->getVoucherStateHistory();
+            $v["voucher_states"] = $this->getVoucherStateHistory();
         }
         return $v;
     }

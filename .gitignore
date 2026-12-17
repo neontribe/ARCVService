@@ -28,8 +28,6 @@ _ide_helper.php
 # Build
 /public/build
 /public/css
-/public/fonts
-/public/hot
 /public/images/
 /public/js
 /public/store/css/datepicker.css
@@ -47,10 +45,8 @@ app/local
 /public/storage
 /storage
 
-# Homestead
+# Local virtual machine configuration
 /.vagrant
-Homestead.json
-Homestead.yaml
 
 # Configs
 .env

@@ -6,6 +6,7 @@ use App\StateToken;
 use App\Trader;
 use App\User;
 use App\Voucher;
+use App\VoucherState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\AdminUser;
 use Tests\StoreTestCase;
@@ -60,5 +61,30 @@ class TraderPaymentHistoryPageTest extends StoreTestCase
             ->seeInElement('th', 'Vouchers')
             ->seeInElement('th', 'Total');
         ;
+    }
+
+    public function testItPaginatesAllPendedDays(): void
+    {
+        for ($daysAgo = 0; $daysAgo < 16; $daysAgo++) {
+            $voucher = factory(Voucher::class)->state('payment_pending')->create([
+                'trader_id' => $this->trader->id,
+            ]);
+            VoucherState::where('voucher_id', $voucher->id)
+                ->where('to', 'payment_pending')
+                ->update(['created_at' => now()->subDays($daysAgo)->setTime(12, 0)]);
+        }
+
+        $route = route('admin.trader-payment-history.show', ['trader' => $this->trader->id]);
+        $this->actingAs($this->adminUser, 'admin')
+            ->get($route)
+            ->assertResponseOk()
+            ->seeInElement('ul.pagination', '2');
+
+        $oldestPendedDay = now()->subDays(15)->format('d-m-Y');
+        $this->actingAs($this->adminUser, 'admin')
+            ->get($route . '?page=2')
+            ->assertResponseOk()
+            ->seeInElement('td', $oldestPendedDay)
+            ->seeElement('span[data-target=".payment' . $oldestPendedDay . '"]');
     }
 }

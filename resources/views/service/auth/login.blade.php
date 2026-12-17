@@ -7,6 +7,12 @@
             <div class="panel panel-default">
                 <div class="panel-heading">Login</div>
                 <div class="panel-body">
+                    @if (session('status'))
+                        <div class="alert alert-success">
+                            {{ session('status') }}
+                        </div>
+                    @endif
+
                     @if ($errors->has('error_message'))
                         <div class="alert alert-danger">
                             <strong>{{ $errors->first('error_message') }}</strong>

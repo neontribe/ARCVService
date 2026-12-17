@@ -15,10 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $shortcode
  * @property bool $can_tap
  * @property int $programme
- * @property Collection<Voucher> $vouchers
- * @property Collection<Centre> $centres
- * @property Collection<Market> $markets
- * @property Collection<Evaluation> $evaluations
+ * @property Collection<int, Voucher> $vouchers
+ * @property Collection<int, Centre> $centres
+ * @property Collection<int, Market> $markets
+ * @property Collection<int, Evaluation> $evaluations
  */
 class Sponsor extends Model
 {
@@ -72,7 +72,7 @@ class Sponsor extends Model
     /**
      * Get the vouchers associated with this Sponsor.
      *
-     * @return HasMany
+     * @return HasMany<Voucher, $this>
      */
     public function vouchers()
     {
@@ -82,7 +82,7 @@ class Sponsor extends Model
     /**
      * Get the Sponsor's Centres
      *
-     * @return HasMany
+     * @return HasMany<Centre, $this>
      */
     public function centres()
     {
@@ -92,7 +92,7 @@ class Sponsor extends Model
     /**
      * Get the Sponsors Markets
      *
-     * @return HasMany
+     * @return HasMany<Market, $this>
      */
     public function markets()
     {
@@ -102,7 +102,7 @@ class Sponsor extends Model
     /**
      * Get this list of evaluations that this sponsor uses
      *
-     * @return HasMany
+     * @return HasMany<Evaluation, $this>
      */
     public function evaluations()
     {

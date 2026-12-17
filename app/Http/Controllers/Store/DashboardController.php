@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Store;
 
+use App\CentreUser;
 use App\Family;
 use App\Http\Controllers\Controller;
 use Auth;
@@ -23,6 +24,7 @@ class DashboardController extends Controller
             redirect(URL::route('store.login'));
         }
 
+        /** @var CentreUser $user */
         $user = Auth::user();
         $centre = $user->centre;
 

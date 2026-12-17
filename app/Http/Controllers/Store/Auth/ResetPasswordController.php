@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Store\Auth;
 
 use App\Http\Controllers\Controller;
+use Auth;
+use Illuminate\Contracts\Auth\CanResetPassword;
+use Illuminate\Contracts\Auth\PasswordBroker;
+use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Support\Str;
@@ -28,7 +32,7 @@ class ResetPasswordController extends Controller
      *
      * @var string
      */
-    protected $redirectTo = '/login';
+    protected string $redirectTo = '/login';
 
     /**
      * Create a new controller instance.
@@ -43,12 +47,22 @@ class ResetPasswordController extends Controller
     /**
      * Get the broker to be used during password reset.
      *
-     * @return \Illuminate\Contracts\Auth\PasswordBroker
+     * @return PasswordBroker
      */
-    public function broker()
+    public function broker(): PasswordBroker
     {
         // required to point the store at the correct user/password table
         return Password::broker('store_users');
+    }
+
+    /**
+     * Get the guard to be used during password reset.
+     *
+     * @return StatefulGuard
+     */
+    protected function guard(): StatefulGuard
+    {
+        return Auth::guard('store');
     }
 
     // Show reset form.
@@ -62,7 +76,7 @@ class ResetPasswordController extends Controller
     /**
      * Reset the given user's password BUT unlike the base method, DON'T log them in
      *
-     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @param  CanResetPassword  $user
      * @param  string  $password
      * @return void
      */

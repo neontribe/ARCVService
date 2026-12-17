@@ -15,7 +15,6 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\Paginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +22,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Laracsv\Export;
-use function League\Flysystem\withPath;
 use Ramsey\Uuid\Uuid;
 use Throwable;
 
@@ -142,7 +140,7 @@ class TradersController extends Controller
     public function traderHistory (Trader $trader)
     {
         // get days we pended on
-        $historyCount = DB::table(static function ($query) use ($trader) {
+        $days = DB::table(static function ($query) use ($trader) {
             $query->selectRaw("SUBSTR(`voucher_states`.`created_at`, 1, 10) as pendedOn")
                 ->from('vouchers')
                 // use inner join
@@ -155,37 +153,31 @@ class TradersController extends Controller
                 ->orderByDesc('pendedOn');
         }, 'daysFromQuery')
             ->select('pendedOn')
-            ->paginate()
-            ->toArray();
+            ->paginate();
 
         // if there are any, make a query
-        if ($historyCount["total"] === 0) {
+        if ($days->total() === 0) {
             $history = [];
         } else {
             // get the first and last dates from that.
-            $toDate = Arr::first($historyCount["data"])->pendedOn . ' 23:59:59';
-            $fromDate = Arr::last($historyCount["data"])->pendedOn . ' 00:00:00';
-//            $toDate = $historyCount->items()->first()->pendedOn . ' 23:59:59';
-//            $fromDate = $historyCount->lastItem()->pendedOn . ' 00:00:00';
+            $dayItems = $days->items();
+            $toDate = Arr::first($dayItems)->pendedOn . ' 23:59:59';
+            $fromDate = Arr::last($dayItems)->pendedOn . ' 00:00:00';
 
             // get histories between those dates.
             $histories = TraderController::paymentHistoryBetweenDateTimes($trader, $fromDate, $toDate)->all();
 
             // process the data into an array
             $history = TraderController::historyGroupByDate($histories);
-            
+
         }
 
-        $paginate = function($items, $perPage = 25, $page = null){
-            $page = $page ?: (Paginator::resolveCurrentPage() ?: 1);
-            $total = count($items);
-            $currentpage = $page;
-            $offset = ($currentpage * $perPage) - $perPage ;
-            $itemstoshow = array_slice($items , $offset , $perPage);
-            return new LengthAwarePaginator($itemstoshow ,$total ,$perPage);
-        };
-
-        $history = $paginate($history,25,null,$trader)->withPath(route('admin.trader-payment-history.show', ['trader' => $trader->id ]) );
+        $history = (new LengthAwarePaginator(
+            $history,
+            $days->total(),
+            $days->perPage(),
+            $days->currentPage()
+        ))->withPath(route('admin.trader-payment-history.show', ['trader' => $trader->id]));
 
         return view('service.payments.paymentHistory', compact( 'history'));
     }
@@ -263,11 +255,8 @@ class TradersController extends Controller
                     User::with(['tokens'])
                         ->whereIn('id', $affectedUserIds)
                         ->each(function ($user) {
-                            // nicked from the loginProxy
-                            $accessToken = $user->token();
-                            if ($accessToken) {
+                            foreach ($user->tokens as $accessToken) {
                                 Log::info('removing refresh tokens for user' . $user->id);
-                                // Revoke the refreshToken.
                                 DB::table('oauth_refresh_tokens')
                                     ->where('access_token_id', $accessToken->id)
                                     ->update([
@@ -276,8 +265,6 @@ class TradersController extends Controller
 
                                 Log::info('removing token for user ' . $user->id);
                                 $accessToken->revoke();
-                            } else {
-                                Log::info('no tokens to revoke');
                             }
                         });
                 }
