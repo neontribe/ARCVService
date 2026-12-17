@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Support\VoucherCode;
+use App\Support\VoucherCodeRange;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AdminNewVoucherRequest extends FormRequest
@@ -27,14 +29,40 @@ class AdminNewVoucherRequest extends FormRequest
         return  [
             // MUST be present, and exist in table
             'sponsor_id' => 'required|integer|exists:sponsors,id',
-            // MUST be present, and an optionally zero padded number string
-            'start' =>' required|string|regex:/^[0-9]+$/',
-            'end' => 'required|string|regex:/^[0-9]+$/',
-            // MUST be present, and integer and between 1 and 99999999
-            'start-serial' => 'between:0,99999999',
-            // MUST be present, and integer, greater/equal to start and between 1 and 99999999
-            'end-serial' => 'between:0,99999999|ge_field:start'
+            // MUST be present, and a number string of 1 to 8 digits, zero padded by the user or not at all
+            'start' => ['required', 'string', 'regex:' . VoucherCode::DIGITS_PATTERN],
+            // MUST also be zero padded the same way as the start
+            'end' => [
+                'required',
+                'string',
+                'regex:' . VoucherCode::DIGITS_PATTERN,
+                function ($attribute, $value, $fail) {
+                    $this->checkPadding($value, $fail);
+                },
+            ],
+            // MUST be greater/equal to start
+            'end-serial' => 'ge_field:start'
         ];
+    }
+
+    /**
+     * Fails when the end isn't zero padded like the start; malformed values are left to the other rules.
+     *
+     * @param mixed $end
+     * @param callable $fail
+     * @return void
+     */
+    private function checkPadding($end, $fail): void
+    {
+        $start = $this->input('start');
+        foreach ([$start, $end] as $digits) {
+            if (!is_string($digits) || preg_match(VoucherCode::DIGITS_PATTERN, $digits) !== 1) {
+                return;
+            }
+        }
+        if (!VoucherCodeRange::isConsistentlyPadded($start, $end)) {
+            $fail('The end must be zero-padded the same way as the start.');
+        }
     }
 
     // We need to pre-mangle before validating rules
@@ -55,8 +83,6 @@ class AdminNewVoucherRequest extends FormRequest
     public function messages()
     {
         return  [
-            'start-serial.between.numeric' => 'The start must be between :min and :max.',
-            'end-serial.between.numeric' => 'The end must be between :min and :max.',
             'end-serial.ge_field' => 'The end must be greater than or equal to start.'
         ];
     }
