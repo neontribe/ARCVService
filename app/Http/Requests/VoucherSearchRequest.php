@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\VoucherCode;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -25,7 +26,7 @@ class VoucherSearchRequest extends FormRequest
     public function rules()
     {
         return [
-            'voucher_code' => ['required_with:search', 'exists:vouchers,code', 'regex:/[A-Z]{2,5}[0-9]{4,8}/']
+            'voucher_code' => ['required_with:search', 'exists:vouchers,code', VoucherCode::regexRule()]
         ];
     }
 
