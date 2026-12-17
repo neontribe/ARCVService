@@ -62,6 +62,115 @@ class VoucherModelTest extends TestCase
     }
 
 
+    public function testCodeWidthsForSponsorReturnsNullsWhenThereAreNoVouchers(): void
+    {
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'TST']);
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertNull($widths->padded_min);
+        $this->assertNull($widths->padded_max);
+        $this->assertNull($widths->shortest);
+    }
+
+
+    public function testCodeWidthsForSponsorFindsTheWidthOfPaddedCodes(): void
+    {
+        $sponsor = $this->createSponsorWithVoucherCodes(['00001', '00002']);
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertSame(5, $widths->padded_min);
+        $this->assertSame(5, $widths->padded_max);
+        $this->assertSame(5, $widths->shortest);
+    }
+
+
+    public function testCodeWidthsForSponsorIgnoresNaturalRolloverWhenFindingPaddedWidth(): void
+    {
+        $sponsor = $this->createSponsorWithVoucherCodes(['00001', '100000']);
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertSame(5, $widths->padded_min);
+        $this->assertSame(5, $widths->padded_max);
+        $this->assertSame(5, $widths->shortest);
+    }
+
+
+    public function testCodeWidthsForSponsorFindsTheShortestUnpaddedCode(): void
+    {
+        $sponsor = $this->createSponsorWithVoucherCodes(['100', '2000']);
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertNull($widths->padded_min);
+        $this->assertNull($widths->padded_max);
+        $this->assertSame(3, $widths->shortest);
+    }
+
+
+    public function testCodeWidthsForSponsorFindsMultiplePaddedWidths(): void
+    {
+        $sponsor = $this->createSponsorWithVoucherCodes(['00001', '0000002']);
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertSame(5, $widths->padded_min);
+        $this->assertSame(7, $widths->padded_max);
+        $this->assertSame(5, $widths->shortest);
+    }
+
+
+    public function testCodeWidthsForSponsorDoesNotTreatALoneZeroAsPadded(): void
+    {
+        $sponsor = $this->createSponsorWithVoucherCodes(['0']);
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertNull($widths->padded_min);
+        $this->assertNull($widths->padded_max);
+        $this->assertSame(1, $widths->shortest);
+    }
+
+
+    public function testCodeWidthsForSponsorIgnoresOtherSponsorsAndSoftDeletedVouchers(): void
+    {
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'TST']);
+        $otherSponsor = factory(Sponsor::class)->create(['shortcode' => 'OTH']);
+
+        factory(Voucher::class)->create([
+            'sponsor_id' => $otherSponsor->id,
+            'code' => 'OTH00001',
+        ]);
+        factory(Voucher::class)->create([
+            'sponsor_id' => $sponsor->id,
+            'code' => 'TST00001',
+        ])->delete();
+
+        $widths = Voucher::codeWidthsForSponsor($sponsor);
+
+        $this->assertNull($widths->padded_min);
+        $this->assertNull($widths->padded_max);
+        $this->assertNull($widths->shortest);
+    }
+
+
+    private function createSponsorWithVoucherCodes(array $digitCodes): Sponsor
+    {
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'TST']);
+
+        foreach ($digitCodes as $digits) {
+            factory(Voucher::class)->create([
+                'sponsor_id' => $sponsor->id,
+                'code' => 'TST' . $digits,
+            ]);
+        }
+
+        return $sponsor;
+    }
+
+
     public function testVoucherBelongsToSponsor(): void
     {
         $this->assertInstanceOf(Sponsor::class, $this->voucher->sponsor);

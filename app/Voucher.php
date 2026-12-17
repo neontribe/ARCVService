@@ -562,6 +562,36 @@ class Voucher extends Model
         return $states;
     }
 
+    /**
+     * Gets the existing padded and shortest code widths for a sponsor.
+     *
+     * @return object{padded_min: ?int, padded_max: ?int, shortest: ?int}
+     */
+    public static function codeWidthsForSponsor(Sponsor $sponsor): object
+    {
+        $shortcodeLength = strlen($sponsor->shortcode);
+
+        $widths = self::query()
+            ->where('sponsor_id', $sponsor->id)
+            ->whereRaw('SUBSTR(code, 1, ?) = ?', [$shortcodeLength, $sponsor->shortcode])
+            ->selectRaw('MIN(LENGTH(code) - ?) AS shortest', [$shortcodeLength])
+            ->selectRaw(
+                'MIN(CASE WHEN SUBSTR(code, ?, 1) = ? AND LENGTH(code) > ? THEN LENGTH(code) - ? END) AS padded_min',
+                [$shortcodeLength + 1, '0', $shortcodeLength + 1, $shortcodeLength]
+            )
+            ->selectRaw(
+                'MAX(CASE WHEN SUBSTR(code, ?, 1) = ? AND LENGTH(code) > ? THEN LENGTH(code) - ? END) AS padded_max',
+                [$shortcodeLength + 1, '0', $shortcodeLength + 1, $shortcodeLength]
+            )
+            ->first();
+
+        return (object) [
+            'padded_min' => $widths->padded_min === null ? null : (int)$widths->padded_min,
+            'padded_max' => $widths->padded_max === null ? null : (int)$widths->padded_max,
+            'shortest' => $widths->shortest === null ? null : (int)$widths->shortest,
+        ];
+    }
+
     public function deepExport(bool $includeVoucherStates = false): array
     {
         $v = [
