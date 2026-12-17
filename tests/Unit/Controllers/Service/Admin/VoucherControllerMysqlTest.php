@@ -286,11 +286,11 @@ class VoucherControllerMysqlTest extends MysqlStoreTestCase
     /**
      * Posts a batch to create, as an admin.
      */
-    private function storeBatch(string $start, string $end): void
+    private function storeBatch(string $start, string $end, ?Sponsor $sponsor = null): void
     {
         $this->actingAs(factory(AdminUser::class)->create(), 'admin')
             ->post(route('admin.vouchers.storebatch'), [
-                'sponsor_id' => $this->sponsor->id,
+                'sponsor_id' => ($sponsor ?? $this->sponsor)->id,
                 'start' => $start,
                 'end' => $end,
             ]);
@@ -309,11 +309,12 @@ class VoucherControllerMysqlTest extends MysqlStoreTestCase
 
     public function testStoreBatchSuccessMsg(): void
     {
-        $this->storeBatch('1', '10');
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'NEW']);
+        $this->storeBatch('1', '10', $sponsor);
 
         $this->assertRedirectedToRoute('admin.vouchers.index');
         $this->assertSessionHas('notification', trans('service.messages.vouchers_create.success', [
-            'shortcode' => 'TST',
+            'shortcode' => 'NEW',
             'start' => '1',
             'end' => '10',
         ]));
@@ -321,21 +322,22 @@ class VoucherControllerMysqlTest extends MysqlStoreTestCase
 
     public function testStoreBatchStampsZeroPaddedCodesAsTyped(): void
     {
-        $this->storeBatch('0000001', '0000010');
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'NEW']);
+        $this->storeBatch('0000001', '0000010', $sponsor);
 
         $this->assertRedirectedToRoute('admin.vouchers.index');
         $this->assertSame(
             [
-                'TST0000001',
-                'TST0000002',
-                'TST0000003',
-                'TST0000004',
-                'TST0000005',
-                'TST0000006',
-                'TST0000007',
-                'TST0000008',
-                'TST0000009',
-                'TST0000010',
+                'NEW0000001',
+                'NEW0000002',
+                'NEW0000003',
+                'NEW0000004',
+                'NEW0000005',
+                'NEW0000006',
+                'NEW0000007',
+                'NEW0000008',
+                'NEW0000009',
+                'NEW0000010',
             ],
             $this->newCodes()
         );
@@ -343,34 +345,36 @@ class VoucherControllerMysqlTest extends MysqlStoreTestCase
         $vouchers = Voucher::whereNotIn('code', $this->rangeCodes)->get();
         foreach ($vouchers as $voucher) {
             $this->assertEquals('printed', $voucher->currentstate);
-            $this->assertEquals($this->sponsor->id, $voucher->sponsor_id);
+            $this->assertEquals($sponsor->id, $voucher->sponsor_id);
         }
     }
 
     public function testStoreBatchAddsNoPaddingOfItsOwn(): void
     {
-        $this->storeBatch('50', '59');
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'NEW']);
+        $this->storeBatch('50', '59', $sponsor);
 
         $this->assertRedirectedToRoute('admin.vouchers.index');
         $this->assertSame(
-            ['TST50', 'TST51', 'TST52', 'TST53', 'TST54', 'TST55', 'TST56', 'TST57', 'TST58', 'TST59'],
+            ['NEW50', 'NEW51', 'NEW52', 'NEW53', 'NEW54', 'NEW55', 'NEW56', 'NEW57', 'NEW58', 'NEW59'],
             $this->newCodes()
         );
     }
 
     public function testStoreBatchLargerThanOneChunk(): void
     {
-        $this->storeBatch('09000', '11499');
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'NEW']);
+        $this->storeBatch('09000', '11499', $sponsor);
 
         $this->assertRedirectedToRoute('admin.vouchers.index');
 
         $codes = $this->newCodes();
         $this->assertCount(2500, $codes);
         $this->assertCount(2500, array_unique($codes));
-        $this->assertSame('TST09000', $codes[0]);
-        $this->assertSame('TST09999', $codes[999]);
-        $this->assertSame('TST10000', $codes[1000]);
-        $this->assertSame('TST11499', $codes[2499]);
+        $this->assertSame('NEW09000', $codes[0]);
+        $this->assertSame('NEW09999', $codes[999]);
+        $this->assertSame('NEW10000', $codes[1000]);
+        $this->assertSame('NEW11499', $codes[2499]);
     }
 
     public function testStoreBatchRejectsARangeWithExistingVouchers(): void
@@ -396,8 +400,36 @@ class VoucherControllerMysqlTest extends MysqlStoreTestCase
         $this->storeBatch('101', '101');
 
         $this->assertRedirectedToRoute('admin.vouchers.create');
-        $this->assertSessionHas('error_message', trans('service.messages.vouchers_create.overlap'));
+        $this->assertSessionHas(
+            'error_message',
+            trans('service.messages.vouchers_create.width_padded', ['width' => 4])
+        );
         $this->assertSame([], $this->newCodes());
+    }
+
+    public function testStoreBatchAllowsNaturalRolloverForExistingPadding(): void
+    {
+        $this->storeBatch('10000', '10002');
+
+        $this->assertRedirectedToRoute('admin.vouchers.index');
+        $this->assertSame(['TST10000', 'TST10001', 'TST10002'], $this->newCodes());
+    }
+
+    public function testFirstBatchSetsWidthForANewSponsor(): void
+    {
+        $sponsor = factory(Sponsor::class)->create(['shortcode' => 'NEW']);
+
+        $this->storeBatch('0000001', '0000003', $sponsor);
+        $this->assertRedirectedToRoute('admin.vouchers.index');
+        $this->assertSame(['NEW0000001', 'NEW0000002', 'NEW0000003'], $this->newCodes());
+
+        $this->storeBatch('00004', '00005', $sponsor);
+        $this->assertRedirectedToRoute('admin.vouchers.create');
+        $this->assertSessionHas(
+            'error_message',
+            trans('service.messages.vouchers_create.width_padded', ['width' => 7])
+        );
+        $this->assertSame(['NEW0000001', 'NEW0000002', 'NEW0000003'], $this->newCodes());
     }
 
     public function testStoreBatchAllowsAFreeRangeForTheSameSponsor(): void

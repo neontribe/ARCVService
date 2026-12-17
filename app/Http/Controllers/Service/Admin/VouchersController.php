@@ -210,11 +210,34 @@ class VouchersController extends Controller
         );
 
         try {
-            // All or nothing; false when some of the range already exists.
-            $created = DB::transaction(static function () use ($range, $sponsor, $maxStep) {
+            // All or nothing; return a message when the range is not allowed.
+            $errorMessage = DB::transaction(static function () use ($range, $sponsor, $maxStep) {
+                $widths = Voucher::codeWidthsForSponsor($sponsor);
+                $widthConflict = $range->widthConflict(
+                    $widths->padded_min,
+                    $widths->padded_max,
+                    $widths->shortest
+                );
+
+                if ($widthConflict !== null) {
+                    return match ($widthConflict) {
+                        VoucherCodeRange::CONFLICT_PADDED => trans(
+                            'service.messages.vouchers_create.width_padded',
+                            ['width' => $widths->padded_min]
+                        ),
+                        VoucherCodeRange::CONFLICT_UNPADDED => trans(
+                            'service.messages.vouchers_create.width_unpadded',
+                            ['width' => $widths->shortest]
+                        ),
+                        VoucherCodeRange::CONFLICT_MIXED => trans(
+                            'service.messages.vouchers_create.width_mixed'
+                        ),
+                    };
+                }
+
                 // Matches on the code's number, so differently padded versions of a code count too.
                 if (Voucher::inDefinedRange($range)->exists()) {
-                    return false;
+                    return trans('service.messages.vouchers_create.overlap');
                 }
 
                 $now_time = Carbon::now();
@@ -240,7 +263,7 @@ class VouchersController extends Controller
                 if (!empty($new_vouchers)) {
                     Voucher::insert($new_vouchers);
                 }
-                return true;
+                return null;
             });
         } catch (Throwable $e) {
             Log::error('Bad transaction for ' . __METHOD__, [
@@ -254,11 +277,11 @@ class VouchersController extends Controller
                 ->with('error_message', trans('service.messages.vouchers_create.failure'));
         }
 
-        if (!$created) {
+        if ($errorMessage !== null) {
             return redirect()
                 ->route('admin.vouchers.create')
                 ->withInput()
-                ->with('error_message', trans('service.messages.vouchers_create.overlap'));
+                ->with('error_message', $errorMessage);
         }
 
         $notification_msg = trans('service.messages.vouchers_create.success', [

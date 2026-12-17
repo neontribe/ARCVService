@@ -62,6 +62,7 @@
                     Note: type the numbers exactly as they are printed on the vouchers, including any leading "0"s.
                     No "0"s are added for you.<br>
                     The start and end must be padded with "0"s in the same way.<br>
+                    An area's vouchers must all be zero-padded to the same number of digits; the first batch sets this width.<br>
                     For example
                 </p>
                 <ul>

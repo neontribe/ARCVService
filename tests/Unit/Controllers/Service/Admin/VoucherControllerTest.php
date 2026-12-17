@@ -4,6 +4,7 @@ namespace Tests\Unit\Controllers\Service\Admin;
 
 use App\AdminUser;
 use App\Market;
+use App\Sponsor;
 use App\Voucher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -131,5 +132,85 @@ class VoucherControllerTest extends TestCase
             ->assertSessionDoesntHaveErrors(['end']);
 
         $this->assertSame(0, Voucher::count());
+    }
+
+    public function testStoreBatchRejectsPaddedStartWiderThanTheExistingWidth(): void
+    {
+        $this->addVouchersForCurrentSponsor(['00001', '00002']);
+
+        $this->assertWidthConflict(
+            '0000501',
+            '0001000',
+            trans('service.messages.vouchers_create.width_padded', ['width' => 5]),
+            2
+        );
+    }
+
+    public function testStoreBatchRejectsShortUnpaddedBatchForPaddedSponsor(): void
+    {
+        $this->addVouchersForCurrentSponsor(['00001', '00002']);
+
+        $this->assertWidthConflict(
+            '12',
+            '20',
+            trans('service.messages.vouchers_create.width_padded', ['width' => 5]),
+            2
+        );
+    }
+
+    public function testStoreBatchRejectsPaddingLongerThanShortestUnpaddedCode(): void
+    {
+        $this->addVouchersForCurrentSponsor(['100', '2000']);
+
+        $this->assertWidthConflict(
+            '0001',
+            '0099',
+            trans('service.messages.vouchers_create.width_unpadded', ['width' => 3]),
+            2
+        );
+    }
+
+    public function testStoreBatchRejectsPaddedBatchForSponsorWithMixedWidths(): void
+    {
+        $this->addVouchersForCurrentSponsor(['00001', '0000002']);
+
+        $this->assertWidthConflict(
+            '00003',
+            '00004',
+            trans('service.messages.vouchers_create.width_mixed'),
+            2
+        );
+    }
+
+    private function addVouchersForCurrentSponsor(array $digits): void
+    {
+        $sponsor = Sponsor::findOrFail($this->market->sponsor_id);
+
+        foreach ($digits as $number) {
+            factory(Voucher::class)->create([
+                'sponsor_id' => $sponsor->id,
+                'code' => $sponsor->shortcode . $number,
+            ]);
+        }
+    }
+
+    private function assertWidthConflict(string $start, string $end, string $message, int $existingCount): void
+    {
+        $this->actingAs($this->admin_user, 'admin')
+            ->post(route('admin.vouchers.storebatch'), [
+                'sponsor_id' => $this->market->sponsor_id,
+                'start' => $start,
+                'end' => $end,
+            ])
+            ->assertStatus(302)
+            ->assertRedirect(route('admin.vouchers.create'))
+            ->assertSessionHas('error_message', $message);
+
+        $this->assertSame($start, $this->app['session.store']->getOldInput('start'));
+        $this->assertSame($end, $this->app['session.store']->getOldInput('end'));
+        $this->assertSame(
+            $existingCount,
+            Voucher::where('sponsor_id', $this->market->sponsor_id)->count()
+        );
     }
 }
