@@ -83,9 +83,10 @@ class DeliveriesController extends Controller
 
                 $delivery = Delivery::create([
                     'centre_id' => $centre->id,
-                    'range' => $rangeDef->shortcode . $rangeDef->start .
+                    // The codes as submitted, so any zero padding is kept.
+                    'range' => $request->input('voucher-start') .
                         " - " .
-                        $rangeDef->shortcode . $rangeDef->end,
+                        $request->input('voucher-end'),
                     'dispatched_at' => Carbon::createFromFormat('Y-m-d', $request->input('date-sent')),
                 ]);
 

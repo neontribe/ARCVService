@@ -113,6 +113,8 @@ class DeliveryControllerMysqlTest extends MysqlStoreTestCase
             $this->assertNotNull($v->delivery);
             $this->assertEquals($this->centre->id, $v->delivery->centre->id);
             $this->assertEquals($this->now, $v->delivery->dispatched_at->format('Y-m-d'));
+            // The range is labelled with the codes, zero padding and all.
+            $this->assertSame('TST0102 - TST0104', $v->delivery->range);
         });
     }
 
