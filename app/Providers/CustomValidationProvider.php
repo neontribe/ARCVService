@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Voucher;
+use App\Support\VoucherCode;
 use Illuminate\Support\Arr;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Validator;
@@ -37,23 +37,9 @@ class CustomValidationProvider extends ServiceProvider
          * Is the supplied voucher code value greater than the target voucher code value
          */
         Validator::extend('codeGreaterThan', static function ($attribute, $value, $parameters, $validator) {
-            // Grab the regex matched array
-            $code = Voucher::splitShortcodeNumeric($value);
-
-            // Grab the content of the parameter we pass the rule in a roundabout fashion
-            $secondCode = Arr::get(
-                $validator->getData(),
-                $parameters[0]
-            );
-
-            if (!empty($secondCode)) {
-                $other = Voucher::splitShortcodeNumeric($secondCode);
-                if (is_array($code) && is_array($other) && is_numeric($code["number"]) && is_numeric($other["number"])) {
-                    return intval($code["number"]) > intval($other["number"]);
-                }
-            }
-            // Else "Nope"!
-            return false;
+            $codes = self::parseCodePair($value, $parameters, $validator);
+            // Unparseable is a "Nope"!
+            return $codes !== null && $codes[0]->number() > $codes[1]->number();
         });
 
         Validator::replacer('codeGreaterThan', static function ($message, $attribute, $rule, $parameters) {
@@ -64,23 +50,9 @@ class CustomValidationProvider extends ServiceProvider
          * Is the supplied voucher code value greater than the target voucher code value
          */
         Validator::extend('codeGreaterOrEqual', static function ($attribute, $value, $parameters, $validator) {
-            // Grab the regex matched array
-            $code = Voucher::splitShortcodeNumeric($value);
-
-            // Grab the content of the parameter we pass the rule in a roundabout fashion
-            $secondCode = Arr::get(
-                $validator->getData(),
-                $parameters[0]
-            );
-
-            if (!empty($secondCode)) {
-                $other = Voucher::splitShortcodeNumeric($secondCode);
-                if (is_array($code) && is_array($other) && is_numeric($code["number"]) && is_numeric($other["number"])) {
-                    return (int)$code["number"] >= (int)$other["number"];
-                }
-            }
-            // Else "Nope"!
-            return false;
+            $codes = self::parseCodePair($value, $parameters, $validator);
+            // Unparseable is a "Nope"!
+            return $codes !== null && $codes[0]->number() >= $codes[1]->number();
         });
 
         Validator::replacer('codeGreaterOrEqual', static function ($message, $attribute, $rule, $parameters) {
@@ -92,27 +64,41 @@ class CustomValidationProvider extends ServiceProvider
          * Is the supplied voucher value the same sponsor as the target value
          */
         Validator::extend('sameSponsor', static function ($attribute, $value, $parameters, $validator) {
-            // Grab the regex matched array
-            $val = Voucher::splitShortcodeNumeric($value);
-
-            // Grab the content of the parameter we pass the rule in a roundabout fashion
-            $otherVal = Arr::get(
-                $validator->getData(),
-                $parameters[0]
-            );
-
-            if (!empty($otherVal)) {
-                $other = Voucher::splitShortcodeNumeric($otherVal);
-                if (is_array($val) && is_array($other) && is_string($val["shortcode"]) && is_string($other["shortcode"])) {
-                    return $val['shortcode'] === $other['shortcode'];
-                }
-            }
-            return false;
+            $codes = self::parseCodePair($value, $parameters, $validator);
+            return $codes !== null && $codes[0]->shortcode === $codes[1]->shortcode;
         });
 
         Validator::replacer('sameSponsor', static function ($message, $attribute, $rule, $parameters) {
             return str_replace(':other', $parameters[0], $message);
         });
+    }
+
+    /**
+     * Parses the voucher code under validation, and the one in the field the rule points at.
+     *
+     * @param string $value
+     * @param array $parameters
+     * @param \Illuminate\Validation\Validator $validator
+     * @return VoucherCode[]|null the pair, or null if either can't be parsed.
+     */
+    private static function parseCodePair($value, $parameters, $validator): ?array
+    {
+        $code = VoucherCode::tryParse($value);
+
+        // Grab the content of the parameter we pass the rule in a roundabout fashion
+        $otherValue = Arr::get(
+            $validator->getData(),
+            $parameters[0]
+        );
+
+        if (empty($otherValue)) {
+            return null;
+        }
+        $other = VoucherCode::tryParse($otherValue);
+
+        return ($code !== null && $other !== null)
+            ? [$code, $other]
+            : null;
     }
 
     /**
