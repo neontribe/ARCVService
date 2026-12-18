@@ -1,17 +1,14 @@
 # Voucher codes: typed padding and central code handling
 
-December 2026. Twelve implementation commits on top of `118ae5fd`, `8e7b62da` to `220ba6f3`. The report was first added in `9083da4a` and is updated in the final documentation commit. Nothing has been pushed.
-
 ## Why
 
-The client wants voucher codes such as `RAD0000001`: a letter prefix and a number zero-padded to 7 digits.
-Before this work, the "Add a batch of voucher codes" page padded every number to 5 digits, so that code could not be created.
+ARC would like voucher codes such as `RAD0000001`: a letter prefix and a number zero-padded to 7 digits.
+Before this work, the "Add a batch of voucher codes" page padded every number to 5 digits, so that code could not be created, it would be truncated down to RAD00001 for RAD0000001.
 
 Rather than change 5 to 7, the system now stamps the digits exactly as the admin types them.
 It checks that the start and end are padded consistently, and that the range does not already exist.
 
-The rules for what a voucher code is were also spread over about nine files.
-They now live in two small classes.
+The rules and functions for how a voucher code is handled and transformed were also spread over about nine files. They now live in two small classes.
 
 ## What was done
 
@@ -19,7 +16,7 @@ They now live in two small classes.
 
 Both are pure string logic with no database or framework dependency. Their tests extend PHPUnit's plain `TestCase`.
 
-**`VoucherCode`** is one code, split into `shortcode` (`RAD`) and `digits` (`0000001`, as stamped).
+**`VoucherCode`** is one code, split into `shortcode` (`RAD` or `RVNT` etc) and `digits` (`0000001`, as stamped).
 
 | Member | Purpose |
 |---|---|
@@ -31,7 +28,7 @@ Both are pure string logic with no database or framework dependency. Their tests
 | `regexRule()` | `'regex:' . CODE_PATTERN`, for Laravel rules |
 | `number()`, `width()` | the integer value and the digit count |
 
-**`VoucherCodeRange`** is a run of codes under one shortcode.
+**`VoucherCodeRange`** is a contiguous run of codes under one shortcode.
 
 | Member | Purpose |
 |---|---|
@@ -95,7 +92,7 @@ str_pad((string)(int)$endDigits, strlen($startDigits), '0', STR_PAD_LEFT) === $e
 - Runs inside `DB::transaction`.
 - Returns to the form with `error_message` and the old input if `Voucher::inDefinedRange($range)->exists()`.
 - Before checking overlap, compares the start width with the sponsor's existing code widths.
-- Otherwise inserts from `$range->codes()` in chunks of 1000, as before.
+- Otherwise, inserts from `$range->codes()` in chunks of 1000, as before.
 - On any `Throwable` it logs and redirects with a database error message, the same pattern as `retireBatch`.
 
 The overlap check matches on sponsor plus the code's integer, not the code string.
@@ -132,29 +129,9 @@ Each sponsor keeps one zero-padded digit width. The end needs no separate width 
 | Unpadded | Has only unpadded codes | Accepted at any width |
 | Either | No vouchers yet | Accepted; the first batch sets the width |
 
-`VoucherCodeRange::isPadded()` and `widthConflict()` hold the pure rule. A code is padded only if its digit part has more than one digit and starts with `0`; a lone `0` is unpadded. `Voucher::codeWidthsForSponsor()` performs one aggregate query for the sponsor's shortest, minimum padded and maximum padded digit widths, excluding soft-deleted vouchers and codes that do not start with the sponsor's shortcode.
+`VoucherCodeRange::isPadded()` and `widthConflict()` hold the rules. A code is padded only if its digit part has more than one digit and starts with `0`; a lone `0` is unpadded. `Voucher::codeWidthsForSponsor()` performs one aggregate query for the sponsor's shortest, minimum padded and maximum padded digit widths, excluding soft-deleted vouchers and codes that do not start with the sponsor's shortcode.
 
 `VouchersController::storeBatch` calls that query inside its transaction and checks the width before checking overlap. If both rules fail, the width message is shown. Batches that pass both checks are inserted as before. Sponsors that already have multiple padded widths are not repaired: padded batches and unpadded batches shorter than their widest legacy width are refused, while an unpadded batch at least as wide as the widest existing padding can be added.
-
-## Commits
-
-| Commit | Message | Behaviour change |
-|---|---|---|
-| `8e7b62da` | Add VoucherCode and VoucherCodeRange value classes with unit tests | none |
-| `cf29e7d8` | Delegate Voucher code helpers to VoucherCode and VoucherCodeRange | none |
-| `58f48a07` | Validate typed voucher padding on batch creation | yes |
-| `2ccc9c4f` | Stamp voucher codes as typed and reject overlapping batches | yes |
-| `202730ae` | Update voucher creation help text and show overlap error | yes |
-| `6ec63183` | Allow admin voucher search for 1-8 digit codes | yes |
-| `0e4276a4` | Build delivery range label from submitted voucher codes | yes |
-| `f7a9e1c9` | Share voucher code parsing across range validators | none |
-| `1731a0c6` | Use VoucherCode::clean in range form requests | none |
-| `56849ec0` | Add per-sponsor padded width rule to VoucherCodeRange | none |
-| `fd3e4c15` | Add Voucher::codeWidthsForSponsor query | none |
-| `220ba6f3` | Refuse voucher batches that change a sponsor's padded width | yes |
-
-`58f48a07`, `2ccc9c4f` and `202730ae` must ship together.
-After the first alone, the form accepts typed padding while `storeBatch` still pads to 5.
 
 ## Tests
 
@@ -163,14 +140,6 @@ After the first alone, the form accepts typed padding while `storeBatch` still p
 - **MySQL:** the `storeBatch` success and overlap tests moved to `VoucherControllerMysqlTest`, because `scopeInDefinedRange` uses MySQL `REGEXP` and fails on sqlite. They are skipped where the `testing-mysql` connection is unavailable.
 - **Also touched:** `AdminVoucherSearchRequestTest` (short code, anchoring) and `DeliveryControllerMysqlTest` (label).
 - **Width guard:** `VoucherCodeRangeTest` covers padding detection and the conflict table; `VoucherModelTest` covers the aggregate query; the two voucher controller suites cover width refusals, first-batch width, rollover, overlap ordering and all-or-nothing outcomes.
-
-The full suite passed in the `arcvservice-app-1` container with MySQL before the per-sponsor width guard was added: 1288 tests, 2 skipped.
-
-On the host (sqlite, PHP 8.6), the earlier full-suite run had 2 errors and 33 skipped.
-One error is `TradersPageTest::testTradersCsvExportContainsTraderData`, caused by a PHP 8.6 deprecation in `vendor/league/csv`.
-The second was not identified. Neither appears in the container run.
-
-After the width guard, focused checks passed: `VoucherCodeRangeTest` (40 tests, 61 assertions), `VoucherControllerTest` (11 tests, 64 assertions), `VoucherControllerMysqlTest` (15 tests, 134 assertions) and `ServiceRoutesTest` (4 tests, 262 assertions). `VoucherModelTest` also passed on sqlite (22 tests, 59 assertions). The MySQL controller and route checks ran in `arcvservice-app-1` with PHP 8.3.37; the full suite has not been rerun after the width guard.
 
 ## Known limits
 
@@ -222,7 +191,7 @@ Nothing changes for children's centre users or traders, and existing vouchers ar
    - Typing `00012` creates `RVNT00012`, as before.
    - Typing `0000001` creates `RAD0000001`. This was not possible before.
 2. **Start and end must be 1 to 8 digits.** Anything longer, or containing other characters, is rejected.
-3. **Start and end must be padded the same way.** Otherwise the form shows "The end must be zero-padded the same way as the start."
+3. **Start and end must be padded the same way.** Otherwise, the form shows "The end must be zero-padded the same way as the start."
    - `0000001` to `0000500` is accepted.
    - `99990` to `100010` is accepted, because the end has simply outgrown the width.
    - `00001` to `0000500` and `0001` to `500` are rejected.
