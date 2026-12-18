@@ -1,25 +1,15 @@
 #!/bin/bash
 RELVER=$1
 
+source /opt/homebrew/opt/php-version/php-version.sh
 php-version 8.3
 
 export COPYFILE_DISABLE=1
 
-# get the right version of npm using nvm
-# shellcheck source=/dev/null
-source ~/.nvm/nvm.sh
-# shellcheck source=/dev/null
-source ~/.profile
-# shellcheck source=/dev/null
-source ~/.bashrc
-
-cd ..
-
-nvm install
-nvm use
-
-# install any packages
-npm ci
+# setup node (via nodenv) and install any packages
+# sourced so the node environment persists for the build step below
+# shellcheck source=../script/bootstrap
+source ../script/bootstrap
 
 # build production css
 npm run build
@@ -44,10 +34,13 @@ tar --no-xattrs --no-acls -cvzf "${SRCNAME}"_"${RELVER}".tgz  \
     --exclude="${SRCNAME}/.editorconfig" \
     --exclude="${SRCNAME}/.env" \
     --exclude="${SRCNAME}/.env.example" \
+    --exclude="${SRCNAME}/.env.ghactions" \
+    --exclude="${SRCNAME}/.docker" \
     --exclude="${SRCNAME}/.git" \
     --exclude="${SRCNAME}/.gitattributes" \
     --exclude="${SRCNAME}/.github" \
     --exclude="${SRCNAME}/.gitignore" \
+    --exclude="${SRCNAME}/.husky" \
     --exclude="${SRCNAME}/.idea" \
     --exclude="${SRCNAME}/.nvmrc" \
     --exclude="${SRCNAME}/.node-version" \
@@ -70,11 +63,6 @@ tar --no-xattrs --no-acls -cvzf "${SRCNAME}"_"${RELVER}".tgz  \
     --exclude="${SRCNAME}/README.md" \
     --exclude="${SRCNAME}/staging_rsa.enc" \
     --exclude="${SRCNAME}/package-lock.json" \
-    --exclude="${SRCNAME}/.npmrc" \
-    --exclude="${SRCNAME}/build.mjs" \
-    --exclude="${SRCNAME}/server.php" \
-    --exclude="${SRCNAME}/.phpunit.result.cache" \
-    --exclude="${SRCNAME}/.php-cs-fixer.cache" \
     "${SRCNAME}"
 
 cd "${SRCNAME}" || exit
