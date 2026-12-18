@@ -1,25 +1,15 @@
 #!/bin/bash
 RELVER=$1
 
+source /opt/homebrew/opt/php-version/php-version.sh
 php-version 8.3
 
 export COPYFILE_DISABLE=1
 
-# get the right version of npm using nvm
-# shellcheck source=/dev/null
-source ~/.nvm/nvm.sh
-# shellcheck source=/dev/null
-source ~/.profile
-# shellcheck source=/dev/null
-source ~/.bashrc
-
-cd ..
-
-nvm install
-nvm use
-
-# install any packages
-npm ci
+# setup node (via nodenv) and install any packages
+# sourced so the node environment persists for the build step below
+# shellcheck source=../script/bootstrap
+source ../script/bootstrap
 
 # build production css
 npm run build

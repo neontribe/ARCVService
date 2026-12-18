@@ -35,5 +35,9 @@ fi
 if [ -f package.json ]; then
   nodenv local
   echo "==> Installing npm dependencies..."
-  npm install
+  if [ -f package-lock.json ]; then
+    npm ci
+  else
+    npm install
+  fi
 fi
