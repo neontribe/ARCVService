@@ -21,15 +21,13 @@ if [ ! -f .node-version ]; then
   exit 1
 fi
 
-if [ -d "$HOME/.nodenv/bin" ] && [[ ":$PATH:" != *":$HOME/.nodenv/bin:"* ]]; then
-  export PATH="$HOME/.nodenv/bin:$PATH"
-fi
-
 eval "$(nodenv init -)"
 
-if ! nodenv versions --bare | grep -qx "$NODE_VERSION"; then
-  echo "==> Node version $NODE_VERSION is not installed. Installing via nodenv..."
-  nodenv install --skip-existing "$NODE_VERSION"
+# Installs the version in .node-version; no-op if already installed.
+if ! nodenv install --skip-existing; then
+  echo "==> Updating node-build and retrying..."
+  brew update && brew upgrade node-build
+  nodenv install --skip-existing
 fi
 
 if [ -f package.json ]; then
